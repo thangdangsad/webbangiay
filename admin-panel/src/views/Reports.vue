@@ -6,7 +6,7 @@
       <div v-if="loading" class="loading">Đang tải...</div>
       <template v-else-if="tab === 'revenue'">
         <div class="kpis"><div class="kpi"><small>Doanh thu</small><b>{{ money(d.total) }}</b></div><div class="kpi"><small>Số đơn</small><b>{{ d.orders }}</b></div><div class="kpi"><small>Giá trị TB / đơn</small><b>{{ money(d.orders ? Math.round(d.total / d.orders) : 0) }}</b></div></div>
-        <div class="chart-wrap"><div class="chart"><div v-for="s in d.series" :key="s.date" :style="{ height: Math.max(1, (s.revenue / maxRev) * 100) + '%' }" :title="`${s.date}: ${money(s.revenue)}`"><span v-if="d.series.length <= 14">{{ s.date.slice(8) }}/{{ s.date.slice(5, 7) }}</span></div></div></div>
+        <RevenueChart :series="d.series" />
         <h4 style="margin:18px 0 8px">Theo phương thức thanh toán</h4><div v-for="m in d.by_payment_method" :key="m.payment_method" class="hb"><span>{{ payMethod(m.payment_method) }}</span><div class="bar"><i :style="{ width: (m.revenue / (d.total || 1)) * 100 + '%' }"></i></div><b>{{ money(m.revenue) }}</b></div></template>
       <template v-else-if="tab === 'top'">
         <div class="acts" style="margin-bottom:12px"><button v-for="b in [['product', 'Sản phẩm'], ['brand', 'Thương hiệu'], ['category', 'Danh mục']]" :key="b[0]" class="btn sm" :class="{ dark: by === b[0] }" @click="by = b[0]; load()">{{ b[1] }}</button></div>
@@ -22,12 +22,12 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import RevenueChart from '../components/RevenueChart.vue'
 import api, { money, payMethod } from '../api'
 const tabs = [['revenue', 'Doanh thu'], ['top', 'Bán chạy'], ['inventory', 'Tồn kho'], ['returns', 'Hủy / đổi trả']]
 const tab = ref('revenue'); const range = ref('30d'); const by = ref('product'); const d = ref({}); const loading = ref(true)
 const url = () => ({ revenue: 'revenue', top: 'top-products', inventory: 'inventory', returns: 'returns' })[tab.value]
-const maxRev = computed(() => Math.max(1, ...(d.value.series || []).map((s) => s.revenue)))
 async function load() { loading.value = true; try { d.value = (await api.get(`/admin/reports/${url()}`, { params: { range: range.value, by: by.value } })).data.data } finally { loading.value = false } }
 async function csv() { const r = await api.get(`/admin/reports/${url()}`, { params: { range: range.value, by: by.value, format: 'csv' }, responseType: 'blob' }); const a = document.createElement('a'); a.href = URL.createObjectURL(r.data); a.download = `report-${tab.value}.csv`; a.click() }
 onMounted(load)

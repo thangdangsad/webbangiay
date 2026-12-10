@@ -4,7 +4,7 @@
       <div class="logo">Sole<b>House</b> <span style="font-size:11px;color:#64748b">Admin</span></div>
       <template v-for="g in visible" :key="g.title">
         <h6>{{ g.title }}</h6>
-        <router-link v-for="i in g.items" :key="i.to" :to="i.to" :class="{ on: isOn(i.to) }">{{ i.label }}<em v-if="badge[i.to]">{{ badge[i.to] }}</em></router-link>
+        <router-link v-for="i in g.items" :key="i.to" :to="i.to" :class="{ on: isOn(i.to) }"><Icon :name="i.icon" />{{ i.label }}<em v-if="badge[i.to]">{{ badge[i.to] }}</em></router-link>
       </template>
     </aside>
     <div>
@@ -23,6 +23,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import api from '../api'
+import Icon from '../components/Icon.vue'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -31,17 +32,17 @@ const q = ref('')
 const badge = reactive({})
 
 const MENU = [
-  { title: 'Tổng quan', items: [{ to: '/dashboard', label: '📊 Bảng điều khiển', perm: ['dashboard:read'] }] },
+  { title: 'Tổng quan', items: [{ to: '/dashboard', icon: 'dashboard', label: 'Bảng điều khiển', perm: ['dashboard:read'] }] },
   { title: 'Bán hàng', items: [
-    { to: '/orders', label: '🧾 Đơn hàng', perm: ['order:read'] },
-    { to: '/customers', label: '👥 Khách hàng', perm: ['customer:read'] } ] },
-  { title: 'Sản phẩm', items: [{ to: '/products', label: '👟 Danh sách sản phẩm', perm: ['product:read'] }, { to: '/catalog', label: '🗂️ Phân loại sản phẩm', perm: ['product:read'] }, { to: '/reviews', label: '⭐ Đánh giá của khách', perm: ['content:manage'] }] },
+    { to: '/orders', icon: 'orders', label: 'Đơn hàng', perm: ['order:read'] },
+    { to: '/customers', icon: 'users', label: 'Khách hàng', perm: ['customer:read'] } ] },
+  { title: 'Sản phẩm', items: [{ to: '/products', icon: 'products', label: 'Danh sách sản phẩm', perm: ['product:read'] }, { to: '/catalog', icon: 'catalog', label: 'Phân loại sản phẩm', perm: ['product:read'] }, { to: '/reviews', icon: 'star', label: 'Đánh giá của khách', perm: ['content:manage'] }] },
   { title: 'Kho hàng', items: [
-    { to: '/inventory', label: '📦 Tồn kho & nhập kho', perm: ['inventory:read'] } ] },
-  { title: 'Marketing', items: [{ to: '/marketing/coupons', label: '🎟️ Mã giảm giá', perm: ['marketing:manage'] }] },
+    { to: '/inventory', icon: 'inventory', label: 'Tồn kho & nhập kho', perm: ['inventory:read'] } ] },
+  { title: 'Marketing', items: [{ to: '/marketing/coupons', icon: 'ticket', label: 'Mã giảm giá', perm: ['marketing:manage'] }] },
   { title: 'Cài đặt', items: [
-    { to: '/settings', label: '⚙️ Cài đặt cửa hàng', perm: ['settings:manage'] },
-    { to: '/settings/staff', label: '🔐 Nhân viên', perm: ['staff:manage'] } ] },
+    { to: '/settings', icon: 'settings', label: 'Cài đặt cửa hàng', perm: ['settings:manage'] },
+    { to: '/settings/staff', icon: 'lock', label: 'Nhân viên', perm: ['staff:manage'] } ] },
 ]
 const visible = computed(() => MENU.map((g) => ({ ...g, items: g.items.filter((i) => auth.canAny(i.perm)) })).filter((g) => g.items.length))
 const isOn = (to) => route.path === to || (to !== '/dashboard' && route.path.startsWith(to + '/') && !MENU.flatMap((g) => g.items).some((i) => i.to !== to && i.to.startsWith(to + '/') && route.path.startsWith(i.to)))
