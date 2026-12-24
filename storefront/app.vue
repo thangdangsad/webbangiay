@@ -7,5 +7,5 @@
 
 <script setup lang="ts">
 const ui = useUiStore()
-useHead({ titleTemplate: (t) => (t ? `${t} · SoleHouse` : 'SoleHouse – Giày chính hãng') })
+useHead({ titleTemplate: (t) => (t ? `${t} · SoleHouse` : 'SoleHouse – Đồ thể thao chính hãng') })
 </script>

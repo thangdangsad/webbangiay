@@ -86,9 +86,20 @@ def norm_color(raw):
 CATS = {  # slug: (tên, slug cha | None)
     'sneaker': ('Sneaker', None), 'chay-bo': ('Chạy bộ', None), 'giay-da': ('Giày da', None), 'sandal': ('Sandal', None),
     'dep': ('Dép', None), 'giay-thoi-trang': ('Giày thời trang', None), 'giay-tap-di': ('Giày tập đi', None),
+    'giay-da-banh': ('Giày đá banh', None), 'quan-ao': ('Quần áo thể thao', None), 'do-boi': ('Đồ bơi', None),
+    'balo-tui': ('Balo – Túi', None), 'bong-vot': ('Bóng – Vợt', None), 'dung-cu-tap': ('Dụng cụ tập', None), 'phu-kien': ('Phụ kiện', None),
 }
 def category_of(ptype, name, brand):
     t = ptype.lower()
+    if 'đá bóng' in t and t.startswith('giày'): return 'giay-da-banh'
+    if not any(k in t for k in ('giày', 'dép', 'sandal')):
+        if any(k in t for k in ('bơi', 'phao')): return 'do-boi'
+        if any(k in t for k in ('ba lô', 'balo', 'túi')): return 'balo-tui'
+        if t.startswith(('banh', 'vợt')): return 'bong-vot'
+        if any(k in t for k in ('dụng cụ', 'máy', 'xe đạp')): return 'dung-cu-tap'
+        if t.startswith(('áo', 'quần', 'chân váy', 'đầm')): return 'quan-ao'
+        return 'phu-kien'
+    if 'clog' in t: return 'dep'
     if 'tập đi' in t: return 'giay-tap-di'
     if t.startswith('dép'): return 'dep'
     if t.startswith('sandal'): return 'sandal'
@@ -111,7 +122,14 @@ def weight_of(cat, gender):
     if gender == 'kids': return 400
     return 500 if cat in ('dep', 'sandal') else 800
 
+def size_system(label):
+    if re.fullmatch(r'\d{2}(\.\d)?', label) and 18 <= float(label) <= 50: return 'EU'
+    return 'UK' if label.startswith('UK') else 'INT'
+
+APPAREL = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL']
 def size_key(label):
+    if label in APPAREL: return APPAREL.index(label) + 1
+    if label.startswith('UK '): label = label[3:]
     m = re.match(r'(\d+(?:\.\d+)?)', label)
     return int(float(m.group(1)) * 10) if m else 9999
 
@@ -140,6 +158,9 @@ def parse_row(r, color_lex):
             rest = clean_ws(rest)
             return ('biti', model), f'{rest} {model}', model
         return ('biti', name.lower()), name, None
+    if r['site'] == 'supersports':  # tên dạng '... - Màu'
+        base = clean_ws(re.sub(r'\s+-\s+[^-]+$', '', name))
+        return ('ss', base.lower()), base, None
     # sneakerbuzz: bỏ màu ở cuối tên nếu trùng cột colors
     col = clean_ws(r['colors'].replace('\n', ' '))
     base = name
@@ -176,9 +197,10 @@ def main():
     ap.add_argument('--skip-images', action='store_true', help='không xử lý ảnh (chỉ sinh SQL, giả định ảnh đã có)')
     a = ap.parse_args()
     src = Path(a.src).expanduser()
-    csv_file = Path(a.csv) if a.csv else sorted(src.glob('raw_shoes_*.csv'))[-1]
-    rows = list(csv.DictReader(open(csv_file, encoding='utf-8-sig')))
-    rep = [f'Nguồn: {csv_file}  ({len(rows)} dòng)']
+    # file giày mới nhất + file đồ thể thao mới nhất (nếu có)
+    csv_files = [Path(a.csv)] if a.csv else [f[-1] for f in (sorted(src.glob(p)) for p in ('raw_shoes_*.csv', 'raw_sports_*.csv')) if f]
+    rows = [r for f in csv_files for r in csv.DictReader(open(f, encoding='utf-8-sig'))]
+    rep = [f"Nguồn: {', '.join(map(str, csv_files))}  ({len(rows)} dòng)"]
     img_root = src.parent  # image_path trong CSV dạng data/images_shoes/... tính từ thư mục cha của data/
 
     # --- loại bỏ
@@ -191,7 +213,7 @@ def main():
         if price == 0 and comp == 0:
             dropped['Không có giá (price=0 và không có giá gốc)'].append(r['name']); continue
         ip = img_root / r['image_path']
-        if not ip.exists():
+        if not r['image_path'] or not ip.is_file():
             dropped['Thiếu file ảnh'].append(r['name']); continue
         r['_price'], r['_comp'] = price, comp
         kept.append(r)
@@ -295,9 +317,9 @@ def main():
     L.append('\n-- 3. Màu (chỉ thêm nếu chưa có tên)')
     for n, hx in sorted(colors_used.items()):
         L.append(f'INSERT INTO colors (name, hex, created_at, updated_at) SELECT {sql(n)}, {sql(hx)}, NOW(), NOW() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM colors WHERE name = {sql(n)});')
-    L.append('\n-- 4. Size (hệ EU; cập nhật thứ tự sắp xếp cho cả size đã có để sắp đúng 24 → 46)')
+    L.append('\n-- 4. Size (EU cho giày, UK/INT cho đồ khác; cập nhật thứ tự sắp xếp cho cả size đã có để sắp đúng 24 → 46)')
     L.append('INSERT INTO sizes (`system`, label, sort_order, created_at, updated_at) VALUES\n' + ',\n'.join(
-        f"('EU', {sql(s)}, {k}, NOW(), NOW())" for s, k in sorted(sizes_used.items(), key=lambda x: (x[1], x[0]))) + '\nON DUPLICATE KEY UPDATE sort_order = VALUES(sort_order);')
+        f"({sql(size_system(s))}, {sql(s)}, {k}, NOW(), NOW())" for s, k in sorted(sizes_used.items(), key=lambda x: (x[1], x[0]))) + '\nON DUPLICATE KEY UPDATE sort_order = VALUES(sort_order);')
     L.append('UPDATE sizes SET sort_order = CAST(label AS DECIMAL(5,1)) * 10 WHERE `system` = "EU" AND label REGEXP "^[0-9]+(\\\\.[0-9])?$";')
     L.append(f'\n-- 5. Dọn lần nhập trước (id {ID_BASE}..{ID_BASE + 99999}); biến thể/ảnh/tồn kho xóa theo cascade')
     L.append(f'DELETE FROM inventory_movements WHERE ref_type = "migration";')
@@ -314,16 +336,16 @@ def main():
 
     L.append('\n-- 7. Biến thể + tồn kho: nạp vào bảng tạm rồi ghép với colors/sizes')
     L.append('DROP TEMPORARY TABLE IF EXISTS stg_variant;')
-    L.append('CREATE TEMPORARY TABLE stg_variant (product_id BIGINT UNSIGNED, sku VARCHAR(64), color_name VARCHAR(60), size_label VARCHAR(20), price BIGINT UNSIGNED, compare_at BIGINT UNSIGNED NULL, stock INT, weight INT) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;')
+    L.append('CREATE TEMPORARY TABLE stg_variant (product_id BIGINT UNSIGNED, sku VARCHAR(64), color_name VARCHAR(60), size_label VARCHAR(20), size_system VARCHAR(4), price BIGINT UNSIGNED, compare_at BIGINT UNSIGNED NULL, stock INT, weight INT) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;')
     for i in range(0, len(variants), 500):
         part = variants[i:i + 500]
         L.append('INSERT INTO stg_variant VALUES\n' + ',\n'.join(
-            f"({v['pid']}, {sql(v['sku'])}, {sql(v['color'])}, {sql(v['size'])}, {v['price']}, {sql(v['compare'])}, {v['stock']}, {v['weight']})" for v in part) + ';')
+            f"({v['pid']}, {sql(v['sku'])}, {sql(v['color'])}, {sql(v['size'])}, {sql(size_system(v['size']))}, {v['price']}, {sql(v['compare'])}, {v['stock']}, {v['weight']})" for v in part) + ';')
     L.append("""INSERT INTO product_variants (product_id, sku, color_id, size_id, price, compare_at_price, barcode, weight_g, is_active, created_at, updated_at)
 SELECT s.product_id, s.sku, c.id, z.id, s.price, s.compare_at, NULL, s.weight, 1, NOW(), NOW()
 FROM stg_variant s
 JOIN (SELECT name, MIN(id) id FROM colors GROUP BY name) c ON c.name = s.color_name
-JOIN sizes z ON z.`system` = 'EU' AND z.label = s.size_label;""")
+JOIN sizes z ON z.`system` = s.size_system AND z.label = s.size_label;""")
     L.append("""INSERT INTO inventory (variant_id, on_hand, reserved, low_stock_threshold, version, created_at, updated_at)
 SELECT v.id, s.stock, 0, 5, 0, NOW(), NOW() FROM stg_variant s JOIN product_variants v ON v.sku = s.sku;""")
     L.append("""INSERT INTO inventory_movements (variant_id, type, qty_delta, reason, ref_type, ref_id, staff_id, created_at)

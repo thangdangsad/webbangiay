@@ -4,7 +4,7 @@
       <div class="txt">
         <span class="tag">{{ hero?.title || 'BỘ SƯU TẬP THU ĐÔNG 2026' }}</span>
         <h1>Bước đi tự tin,<br />từng nhịp chạy.</h1>
-        <p>Hàng trăm mẫu giày chính hãng từ Nike, Adidas, Asics, Vans… giảm đến 40% cho khách hàng mới.</p>
+        <p>Hàng nghìn sản phẩm thể thao chính hãng từ Nike, Adidas, Under Armour, Vans… giảm đến 40% cho khách hàng mới.</p>
         <NuxtLink class="btn brand" :to="hero?.link || '/san-pham'">Mua ngay →</NuxtLink>
         <NuxtLink class="btn ghost" to="/khuyen-mai" style="margin-left:8px">Xem khuyến mãi</NuxtLink>
       </div>
@@ -44,7 +44,7 @@
     </section>
 
     <section class="promo" style="background:#e8472b">
-      <div><h2>Nhận ngay voucher 100.000đ</h2><p style="color:#ffe0d9">Đăng ký email để nhận ưu đãi và tin giày mới.</p></div>
+      <div><h2>Nhận ngay voucher 100.000đ</h2><p style="color:#ffe0d9">Đăng ký email để nhận ưu đãi và tin hàng mới.</p></div>
       <form class="nl" @submit.prevent="subscribe"><input v-model="email" type="email" required placeholder="Email của bạn" /><button class="btn" type="submit">Đăng ký</button></form>
     </section>
     <div v-if="msg" class="okmsg" style="margin-top:12px">{{ msg }}</div>
@@ -61,5 +61,5 @@ async function subscribe() {
   await $api('/newsletter', { method: 'POST', body: { email: email.value } })
   msg.value = 'Cảm ơn bạn! Voucher sẽ được gửi qua email.'; email.value = ''
 }
-useSeoMeta({ title: 'Giày chính hãng', ogTitle: 'SoleHouse – Giày chính hãng' })
+useSeoMeta({ title: 'Đồ thể thao chính hãng', ogTitle: 'SoleHouse – Đồ thể thao chính hãng' })
 </script>

@@ -5,5 +5,5 @@
   </div>
 </template>
 <script setup lang="ts">
-useSeoMeta({ title: 'Tất cả sản phẩm', description: 'Giày sneaker, chạy bộ, giày da, sandal chính hãng.' })
+useSeoMeta({ title: 'Tất cả sản phẩm', description: 'Giày, quần áo, balo, dụng cụ tập luyện chính hãng.' })
 </script>

@@ -31,10 +31,10 @@ export default defineNuxtConfig({
   app: {
     head: {
       htmlAttrs: { lang: 'vi' },
-      titleTemplate: (t) => (t ? `${t} · SoleHouse` : 'SoleHouse – Giày chính hãng'),
+      titleTemplate: (t) => (t ? `${t} · SoleHouse` : 'SoleHouse – Đồ thể thao chính hãng'),
       meta: [
         { name: 'viewport', content: 'width=device-width,initial-scale=1' },
-        { name: 'description', content: 'SoleHouse – giày chính hãng, giao nhanh toàn quốc, đổi size dễ dàng.' },
+        { name: 'description', content: 'SoleHouse – đồ thể thao chính hãng, giao nhanh toàn quốc, đổi size dễ dàng.' },
       ],
     },
   },

@@ -1,10 +1,10 @@
 # Nhập dữ liệu sản phẩm đã crawl
 
-Nguồn: `Scraping/data/raw_shoes_*.csv` + `images_shoes/` (Biti's, Sneaker Buzz).
+Nguồn: `Scraping/data/raw_shoes_*.csv` (giày: Biti's, Sneaker Buzz) + `raw_sports_*.csv` (đồ thể thao: Supersports, tạo bằng `python3 shoes_scraper.py --sports`) + `images_shoes/`.
 
 ```bash
 pip install pillow                                   # chỉ cần Pillow
-python3 build.py --src ~/Documents/thangdv/Scraping/data   # làm sạch + xử lý ảnh + sinh SQL
+python3 build.py --src ../Scraping/data   # làm sạch + xử lý ảnh + sinh SQL
 # (tùy chọn) xóa 16 sản phẩm demo của seeder:
 mysql ... < 00_clear_demo_catalog.sql
 mysql -uroot -p --default-character-set=utf8mb4 shoe < import_products.sql

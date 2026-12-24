@@ -13,6 +13,7 @@ Cach chay:
     python3 shoes_scraper.py                    # tat ca shop
     python3 shoes_scraper.py crocs biti         # chi mot so shop
     python3 shoes_scraper.py --max-pages 2      # gioi han so trang moi shop
+    python3 shoes_scraper.py --sports           # do the thao (moi loai) tu supersports
 Ket qua: data/raw_shoes_<YYYY-MM-DD>.csv va anh dai dien trong data/images_shoes/<shop>/
 """
 
@@ -40,6 +41,9 @@ FIELDS = [
 # Shop ban ca quan ao, tui, balo ... nen chi giu san pham co product_type la giay/dep
 SHOE_KEYWORDS = ("giày", "giay", "dép", "dep", "sandal", "clog", "slide",
                  "flip", "flat", "sneaker", "boot", "shoe", "loafer")
+
+SPORTS_FILE = "data/raw_sports_{date}.csv"
+SKIP_TYPES = ("Jibbitz", "Quần Lót", "Áo Lót", "Chăm Sóc Giày")
 
 
 def get_with_retry(url, **kwargs):
@@ -101,7 +105,7 @@ def parse_product(site, base_url, product):
         "compare_at_price_vnd": int(max(compare)) if compare and max(compare) > 0 else "",
         "colors": "|".join(option_values(product, "Màu sắc")),
         "sizes": "|".join(option_values(product, "Kích thước")),
-        "available": product.get("available", False),
+        "available": product.get("available", any(v.get("available") for v in variants)),
         "url": f"{base_url}/products/{product['handle']}",
         "image_url": main_image,
         "image_path": download_image(site, main_image) if main_image else "",
@@ -119,10 +123,12 @@ def scrape_page(base_url, page_number):
     return response.json().get("products", [])
 
 
-def scrape_site(site, max_pages=None):
+def scrape_site(site, max_pages=None, per_type=None):
+    """per_type: lay moi product_type (ke ca khong phai giay), toi da per_type san pham con hang."""
     base_url = SITES[site]
     results = []
     seen_ids = set()
+    type_count = {}
     page = 1
 
     while max_pages is None or page <= max_pages:
@@ -135,8 +141,17 @@ def scrape_site(site, max_pages=None):
         if not products:
             break
         for product in products:
-            if product["id"] in seen_ids or not is_shoe(product):
+            if product["id"] in seen_ids:
                 continue
+            if per_type is None:
+                if not is_shoe(product):
+                    continue
+            else:
+                kind = product.get("product_type", "")
+                in_stock = any(v.get("available") for v in product.get("variants", []))
+                if not kind or kind in SKIP_TYPES or not in_stock or type_count.get(kind, 0) >= per_type:
+                    continue
+                type_count[kind] = type_count.get(kind, 0) + 1
             seen_ids.add(product["id"])
             try:
                 results.append(parse_product(site, base_url, product))
@@ -146,7 +161,7 @@ def scrape_site(site, max_pages=None):
         page += 1
         time.sleep(1)
 
-    print(f"[{site}] Thu thap duoc {len(results)} san pham giay")
+    print(f"[{site}] Thu thap duoc {len(results)} san pham")
     return results
 
 
@@ -155,16 +170,19 @@ def main():
     parser.add_argument("sites", nargs="*",
                         help=f"ten shop can crawl, trong {list(SITES)} (mac dinh: tat ca)")
     parser.add_argument("--max-pages", type=int, default=None)
+    parser.add_argument("--sports", action="store_true",
+                        help="crawl do the thao moi loai tu supersports vao raw_sports_*.csv")
+    parser.add_argument("--per-type", type=int, default=25)
     args = parser.parse_args()
     unknown = [s for s in args.sites if s not in SITES]
     if unknown:
         parser.error(f"shop khong hop le: {unknown}. Chon trong {list(SITES)}")
 
-    output_file = OUTPUT_FILE.format(date=time.strftime("%Y-%m-%d"))
+    output_file = (SPORTS_FILE if args.sports else OUTPUT_FILE).format(date=time.strftime("%Y-%m-%d"))
     os.makedirs(os.path.dirname(output_file), exist_ok=True)
     all_products = []
-    for site in args.sites or SITES:
-        all_products.extend(scrape_site(site, args.max_pages))
+    for site in args.sites or (["supersports"] if args.sports else SITES):
+        all_products.extend(scrape_site(site, args.max_pages, args.per_type if args.sports else None))
 
     with open(output_file, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)

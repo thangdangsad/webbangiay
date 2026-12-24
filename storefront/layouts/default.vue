@@ -11,7 +11,7 @@
           <NuxtLink to="/san-pham">Thương hiệu</NuxtLink>
           <NuxtLink to="/khuyen-mai">Sale 🔥</NuxtLink>
         </nav>
-        <form class="search" @submit.prevent="doSearch"><input v-model="q" placeholder="Tìm giày, thương hiệu..." /></form>
+        <form class="search" @submit.prevent="doSearch"><input v-model="q" placeholder="Tìm giày, quần áo, phụ kiện..." /></form>
         <div class="icons">
           <NuxtLink v-if="auth.loggedIn" to="/tai-khoan">{{ auth.user?.full_name.split(' ').pop() }}</NuxtLink>
           <NuxtLink v-else to="/dang-nhap">Đăng nhập</NuxtLink>
@@ -26,7 +26,7 @@
         <div class="fcols">
           <div>
             <div class="logo">Sole<b>House</b></div>
-            <p style="color:#6b7280;margin-top:10px;max-width:280px">Giày chính hãng, giao nhanh toàn quốc, đổi size dễ dàng.</p>
+            <p style="color:#6b7280;margin-top:10px;max-width:280px">Đồ thể thao chính hãng, giao nhanh toàn quốc, đổi size dễ dàng.</p>
           </div>
           <div><h4>Mua sắm</h4><NuxtLink to="/san-pham?gender=men">Giày nam</NuxtLink><NuxtLink to="/san-pham?gender=women">Giày nữ</NuxtLink><NuxtLink to="/khuyen-mai">Khuyến mãi</NuxtLink></div>
           <div><h4>Hỗ trợ</h4><NuxtLink to="/huong-dan-chon-size">Hướng dẫn chọn size</NuxtLink><NuxtLink to="/chinh-sach/chinh-sach-doi-tra">Chính sách đổi trả</NuxtLink><NuxtLink to="/chinh-sach/chinh-sach-van-chuyen">Vận chuyển</NuxtLink><NuxtLink to="/tra-cuu-don-hang">Tra cứu đơn hàng</NuxtLink></div>
