@@ -11,6 +11,16 @@ setlocal EnableExtensions DisableDelayedExpansion
 chcp 65001 >nul
 cd /d "%~dp0"
 
+rem --- Nạp lại biến môi trường: terminal (nhất là VS Code) giữ PATH/PHPRC cũ từ lúc mở → không thấy python/php/mysql vừa cài ---
+for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')"`) do set "PATH=%%P;%PATH%"
+for %%D in ("C:\php" "%LOCALAPPDATA%\Programs\Python\Launcher") do if exist "%%~D" set "PATH=%%~D;%PATH%"
+for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*" "%ProgramFiles%\MySQL\MySQL Server *") do (
+  if exist "%%~D\python.exe" call set "PATH=%%PATH%%;%%~D"
+  if exist "%%~D\bin\mysql.exe" call set "PATH=%%PATH%%;%%~D\bin"
+)
+if not defined PHPRC for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "$v=[Environment]::GetEnvironmentVariable('PHPRC','User'); if(-not $v){$v=[Environment]::GetEnvironmentVariable('PHPRC','Machine')}; $v"`) do set "PHPRC=%%P"
+if not defined PHPRC if exist "C:\php\php.ini" set "PHPRC=C:\php"
+
 set "ENVFILE=api\.env"
 set "SQL=data-migration\import_products.sql"
 set "CNF=%TEMP%\solehouse-mysql-%RANDOM%.cnf"
@@ -103,6 +113,8 @@ set "PY="
 rem "python" của Microsoft Store chỉ là lối tắt giả → thử chạy thật thay vì chỉ "where"
 py -c "import sys" >nul 2>&1 && set "PY=py"
 if not defined PY python -c "import sys" >nul 2>&1 && set "PY=python"
+rem PATH chưa cập nhật (vd. terminal VS Code mở từ trước khi cài) → tìm ở thư mục cài mặc định
+if not defined PY for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*" "%ProgramFiles%\Python3*") do if exist "%%~D\python.exe" set "PY="%%~D\python.exe""
 if not defined PY (
   echo [X] Thiếu Python. Cài Python rồi chạy: py -m pip install pillow
   exit /b 1

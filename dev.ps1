@@ -12,6 +12,19 @@ $Api  = Join-Path $Root 'api'
 $Logs = Join-Path $Root '.logs'
 New-Item -ItemType Directory -Force $Logs | Out-Null
 
+# 0. Nạp lại biến môi trường: terminal (nhất là VS Code) giữ PATH/PHPRC cũ từ lúc mở → không thấy php/py/node/mysql vừa cài.
+#    Lấy PATH mới nhất từ Windows (Machine + User), giữ phần của phiên hiện tại, thêm thư mục cài mặc định nếu có.
+$pathParts = @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'), $env:Path) -join ';' -split ';'
+$defaultDirs = @('C:\php', "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\Python\Launcher", "$env:APPDATA\Composer\vendor\bin", "$env:ProgramData\ComposerSetup\bin") +
+  @(Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*", "$env:ProgramFiles\Python3*", "$env:ProgramFiles\MySQL\MySQL Server *\bin", "$env:ProgramFiles\Memurai*" -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | ForEach-Object FullName)
+$env:Path = (($pathParts + ($defaultDirs | Where-Object { Test-Path $_ })) | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique) -join ';'
+# PHPRC (thư mục chứa php.ini): lấy từ biến User/Machine; chưa đặt mà có C:\php\php.ini thì dùng luôn
+if (-not $env:PHPRC) {
+  $env:PHPRC = [Environment]::GetEnvironmentVariable('PHPRC', 'User')
+  if (-not $env:PHPRC) { $env:PHPRC = [Environment]::GetEnvironmentVariable('PHPRC', 'Machine') }
+  if (-not $env:PHPRC -and (Test-Path 'C:\php\php.ini')) { $env:PHPRC = 'C:\php' }
+}
+
 function Ok($m)   { Write-Host "✔ $m" -ForegroundColor Green }
 function Info($m) { Write-Host "➜ $m" -ForegroundColor Cyan }
 function Warn($m) { Write-Host "✘ $m" -ForegroundColor Red }
@@ -86,7 +99,9 @@ $sqlImport = Join-Path $Root 'data-migration\import_products.sql'
 function Build-ProductData {
   # "python" của Microsoft Store chỉ là lối tắt giả → thử chạy thật
   $py = $null
-  foreach ($c in 'py', 'python') { cmd /c "$c -c `"import sys`" >nul 2>&1"; if ($LASTEXITCODE -eq 0) { $py = $c; break } }
+  # PATH chưa cập nhật (vd. terminal VS Code mở từ trước khi cài) → thêm thư mục cài mặc định
+  $cands = @('py', 'python') + @(Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe", "$env:ProgramFiles\Python3*\python.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | ForEach-Object { "`"$($_.FullName)`"" })
+  foreach ($c in $cands) { cmd /c "$c -c `"import sys`" >nul 2>&1"; if ($LASTEXITCODE -eq 0) { $py = $c; break } }
   if (-not $py) { Warn 'Thiếu Python (lệnh python của Microsoft Store không dùng được) → cài Python từ python.org rồi mở PowerShell mới'; return $false }
   cmd /c "$py -c `"import PIL`" >nul 2>&1"
   if ($LASTEXITCODE -ne 0) { Warn "Thiếu Pillow → chạy '$py -m pip install pillow' rồi chạy lại"; return $false }
