@@ -72,13 +72,13 @@ def download_image(site, image_url):
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, os.path.basename(image_url.split("?")[0]))
     if os.path.exists(path):
-        return path
+        return path.replace(os.sep, "/")
     response = get_with_retry(image_url)
     if response.status_code != 200:
         return ""
     with open(path, "wb") as f:
         f.write(response.content)
-    return path
+    return path.replace(os.sep, "/")  # CSV crawl tren Windows van doc duoc tren Linux
 
 
 def option_values(product, name):
