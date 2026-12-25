@@ -50,7 +50,11 @@ nav.main .container{display:flex;align-items:center;gap:28px;height:46px}
 .hero h1{font-size:46px;line-height:1.08;letter-spacing:-1.5px;margin:14px 0}
 .hero p{color:var(--muted);margin-bottom:22px;max-width:420px}
 .shoe{aspect-ratio:1/1;display:grid;place-items:center;font-size:120px}
-.hero .shoe{aspect-ratio:auto;height:420px;font-size:200px;transform:rotate(-12deg)}
+.hero .shoe{aspect-ratio:auto;height:420px;font-size:200px}
+.hero .shoe span{display:inline-block;transform:rotate(-12deg)}
+.hero .shoe picture{width:100%;height:100%}
+.hero .shoe img{width:100%;height:100%;object-fit:contain}
+.hero h1,.promo h2,.popup h2{white-space:pre-line}
 
 /* sections */
 .sec{margin:48px 0}
@@ -84,6 +88,13 @@ nav.main .container{display:flex;align-items:center;gap:28px;height:46px}
 /* promo / newsletter */
 .promo{background:var(--accent);color:#fff;border-radius:20px;padding:44px;display:flex;justify-content:space-between;align-items:center}
 .promo h2{font-size:30px}.promo p{color:#cbd0d8;margin-top:6px}
+.promo .btn{margin-top:16px}.promo>.btn{margin-top:0}
+.promo img{max-height:220px;max-width:100%;object-fit:contain}
+.popup{position:fixed;inset:0;z-index:100;background:rgba(17,24,39,.6);display:grid;place-items:center;padding:20px}
+.popup .box{position:relative;background:#fff;border-radius:16px;padding:24px;width:100%;max-width:460px;max-height:90vh;overflow:auto;text-align:center}
+.popup img{max-width:100%;max-height:280px;object-fit:contain;margin-bottom:12px}
+.popup p{color:var(--muted);margin:8px 0}.popup .btn{margin-top:8px}
+.popup .x{position:absolute;top:8px;right:10px;border:0;background:none;font-size:18px;cursor:pointer}
 .nl{display:flex;gap:8px}
 .nl input{height:44px;border-radius:999px;border:0;padding:0 18px;width:260px;font:inherit}
 

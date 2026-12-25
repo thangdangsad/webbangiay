@@ -31,6 +31,7 @@
             <div v-else-if="f.type === 'image'">
               <img v-if="form[f.key + '_url']" :src="form[f.key + '_url']" style="height:70px;border-radius:8px;margin-bottom:8px" />
               <ImageUpload :type="f.upload || 'banner'" label="Chọn ảnh" @uploaded="(u) => { form[f.key] = u.path; form[f.key + '_url'] = u.url }" />
+              <button v-if="form[f.key]" type="button" class="btn sm danger" style="margin-top:8px" @click="form[f.key] = null; form[f.key + '_url'] = null">Xóa ảnh</button>
             </div>
             <input v-else v-model="form[f.key]" class="f" :type="f.type === 'number' ? 'number' : 'text'" :placeholder="f.placeholder" />
             <small v-if="f.help" class="muted">{{ f.help }}</small><small v-if="fe[f.key]" style="color:var(--bad)">{{ fe[f.key] }}</small>

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Modules\Auth\Totp;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductVariant;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -59,6 +60,26 @@ class ExtrasTest extends TestCase
         Storage::disk('public')->assertMissing($path);
     }
 
+    public function test_banner_edited_in_admin_shows_on_storefront_home(): void
+    {
+        Storage::fake('public');
+        $admin = $this->staffToken();
+        $path = $this->withToken($admin)->post('/api/v1/admin/uploads', ['file' => UploadedFile::fake()->image('b.png', 1200, 800), 'type' => 'banner'], ['Accept' => 'application/json'])->assertCreated()->json('data.path');
+        $id = DB::table('banners')->where('position', 'hero')->value('id');
+        $banner = ['title' => 'Hè 2027', 'heading' => 'Chạy xa hơn', 'description' => 'Mô tả mới', 'position' => 'hero', 'image_path' => $path];
+
+        $this->withToken($admin)->putJson("/api/v1/admin/banners/{$id}", $banner)->assertOk();
+
+        Storage::disk('public')->assertExists('banners/'.basename($path));
+        $hero = collect($this->flushHeaders()->getJson('/api/v1/home')->assertOk()->json('data.banners'))->firstWhere('position', 'hero');
+        $this->assertSame('Chạy xa hơn', $hero['heading']);
+        $this->assertSame('Mô tả mới', $hero['description']);
+        $this->assertStringContainsString('banners/'.basename($path), $hero['image']);
+
+        $this->withToken($admin)->putJson("/api/v1/admin/banners/{$id}", array_merge($banner, ['image_path' => null]))->assertOk()->assertJsonPath('data.image', null);
+        Storage::disk('public')->assertMissing('banners/'.basename($path));
+    }
+
     public function test_google_login_creates_user_and_rejects_wrong_audience(): void
     {
         config(['shoe.google.client_id' => 'cid.apps.googleusercontent.com']);
@@ -79,7 +100,7 @@ class ExtrasTest extends TestCase
 
     public function test_new_order_emails_staff_and_customer(): void
     {
-        $v = \App\Modules\Catalog\Models\ProductVariant::first();
+        $v = ProductVariant::first();
         $res = $this->postJson('/api/v1/cart/items', ['variant_id' => $v->id, 'qty' => 1])->assertOk();
         $this->postJson('/api/v1/orders', [
             'receiver' => ['name' => 'A', 'phone' => '0912345678', 'email' => 'c@x.vn'],

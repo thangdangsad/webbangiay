@@ -3,12 +3,18 @@
     <section class="hero">
       <div class="txt">
         <span class="tag">{{ hero?.title || 'BỘ SƯU TẬP THU ĐÔNG 2026' }}</span>
-        <h1>Bước đi tự tin,<br />từng nhịp chạy.</h1>
-        <p>Hàng nghìn sản phẩm thể thao chính hãng từ Nike, Adidas, Under Armour, Vans… giảm đến 40% cho khách hàng mới.</p>
+        <h1>{{ hero?.heading || 'Bước đi tự tin,\ntừng nhịp chạy.' }}</h1>
+        <p>{{ hero?.description || 'Hàng nghìn sản phẩm thể thao chính hãng từ Nike, Adidas, Under Armour, Vans… giảm đến 40% cho khách hàng mới.' }}</p>
         <NuxtLink class="btn brand" :to="hero?.link || '/san-pham'">Mua ngay →</NuxtLink>
         <NuxtLink class="btn ghost" to="/khuyen-mai" style="margin-left:8px">Xem khuyến mãi</NuxtLink>
       </div>
-      <div class="shoe"><img v-if="hero?.image" :src="hero.image" alt="" /><span v-else>👟</span></div>
+      <div class="shoe">
+        <picture v-if="hero?.image">
+          <source v-if="hero.mobile_image" media="(max-width:900px)" :srcset="hero.mobile_image" />
+          <img :src="hero.image" :alt="hero.title" />
+        </picture>
+        <span v-else>👟</span>
+      </div>
     </section>
 
     <div class="perks">
@@ -28,7 +34,16 @@
       <ProductGrid :items="home?.new_arrivals ?? []" />
     </section>
 
-    <section v-if="home?.flash_sale" class="promo">
+    <template v-if="promos.length">
+      <section v-for="b in promos" :key="b.id" class="promo sec">
+        <div><h2>{{ b.heading || b.title }}</h2><p v-if="b.description">{{ b.description }}</p><NuxtLink class="btn brand" :to="b.link || '/san-pham'">Xem ngay</NuxtLink></div>
+        <picture v-if="b.image">
+          <source v-if="b.mobile_image" media="(max-width:900px)" :srcset="b.mobile_image" />
+          <img :src="b.image" :alt="b.title" />
+        </picture>
+      </section>
+    </template>
+    <section v-else-if="home?.flash_sale" class="promo">
       <div><h2>{{ home.flash_sale.name }}</h2><p>Giảm {{ home.flash_sale.type === 'percent' ? home.flash_sale.value + '%' : money(home.flash_sale.value) }} · Số lượng có hạn</p></div>
       <NuxtLink class="btn brand" to="/khuyen-mai">Săn sale ngay</NuxtLink>
     </section>
@@ -48,6 +63,19 @@
       <form class="nl" @submit.prevent="subscribe"><input v-model="email" type="email" required placeholder="Email của bạn" /><button class="btn" type="submit">Đăng ký</button></form>
     </section>
     <div v-if="msg" class="okmsg" style="margin-top:12px">{{ msg }}</div>
+
+    <div v-if="popup" class="popup" @click.self="popup = null">
+      <div class="box">
+        <button class="x" aria-label="Đóng" @click="popup = null">✕</button>
+        <picture v-if="popup.image">
+          <source v-if="popup.mobile_image" media="(max-width:900px)" :srcset="popup.mobile_image" />
+          <img :src="popup.image" :alt="popup.title" />
+        </picture>
+        <h2>{{ popup.heading || popup.title }}</h2>
+        <p v-if="popup.description">{{ popup.description }}</p>
+        <NuxtLink class="btn brand" :to="popup.link || '/san-pham'">Xem ngay</NuxtLink>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -55,6 +83,15 @@
 const { $api } = useNuxtApp()
 const { data: home } = await useAsyncData('home', async () => (await $api('/home')).data)
 const hero = computed(() => home.value?.banners?.find((b: any) => b.position === 'hero'))
+const promos = computed(() => home.value?.banners?.filter((b: any) => b.position === 'promo') ?? [])
+// popup chỉ hiện 1 lần cho mỗi phiên trình duyệt
+const popup = ref<any>(null)
+onMounted(() => {
+  const banner = home.value?.banners?.find((b: any) => b.position === 'popup')
+  if (!banner || sessionStorage.getItem('popup-seen') === String(banner.id)) return
+  popup.value = banner
+  sessionStorage.setItem('popup-seen', String(banner.id))
+})
 const icons = ['👟', '🏃', '👞', '🩴']
 const email = ref(''); const msg = ref('')
 async function subscribe() {

@@ -19,6 +19,7 @@ const routes = [
   { path: '/customers', component: () => import('./views/Customers.vue'), meta: { perm: ['customer:read'] } },
   { path: '/customers/:id', component: () => import('./views/CustomerDetail.vue'), meta: { perm: ['customer:read'] } },
   { path: '/marketing/coupons', component: () => import('./views/Coupons.vue'), meta: { perm: ['marketing:manage'] } },
+  { path: '/marketing/banners', component: () => import('./views/Banners.vue'), meta: { perm: ['marketing:manage'] } },
   { path: '/reviews', component: () => import('./views/Reviews.vue'), meta: { perm: ['content:manage'] } },
   { path: '/reports', redirect: '/dashboard?tab=report' },
   { path: '/settings', component: () => import('./views/Settings.vue'), meta: { perm: ['settings:manage'] } },

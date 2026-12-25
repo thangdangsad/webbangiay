@@ -9,6 +9,7 @@ use App\Modules\Catalog\Models\Size;
 use App\Modules\Cms\Models\CmsPage;
 use App\Modules\Promotion\Models\Banner;
 use App\Modules\Promotion\Models\Coupon;
+use App\Modules\Promotion\Models\CouponRedemption;
 use App\Modules\Promotion\Models\Promotion;
 use App\Modules\Promotion\Models\PromotionTarget;
 use App\Modules\Shipping\Models\ShippingRate;
@@ -56,7 +57,7 @@ class ResourceRegistry
                     'usage_limit' => 'nullable|integer|min:1', 'per_user_limit' => 'nullable|integer|min:1',
                     'starts_at' => 'nullable|date', 'ends_at' => 'nullable|date|after_or_equal:starts_at', 'is_active' => 'boolean',
                 ],
-                'present' => fn ($m, $a) => $a + ['used' => \App\Modules\Promotion\Models\CouponRedemption::where('coupon_id', $m->id)->count()],
+                'present' => fn ($m, $a) => $a + ['used' => CouponRedemption::where('coupon_id', $m->id)->count()],
             ],
             'promotions' => [
                 'model' => Promotion::class, 'search' => ['name'], 'with' => ['targets'], 'flush' => true,
@@ -78,7 +79,7 @@ class ResourceRegistry
             'banners' => [
                 'model' => Banner::class, 'search' => ['title'], 'flush' => true, 'order' => [['sort_order', 'asc']],
                 'images' => ['image_path' => 'image', 'mobile_image_path' => 'mobile_image'], 'dir' => 'banners',
-                'rules' => fn ($m) => ['title' => 'required|string|max:255', 'image_path' => 'nullable|string', 'mobile_image_path' => 'nullable|string', 'link' => 'nullable|string|max:255',
+                'rules' => fn ($m) => ['title' => 'required|string|max:255', 'heading' => 'nullable|string|max:255', 'description' => 'nullable|string|max:500', 'image_path' => 'nullable|string', 'mobile_image_path' => 'nullable|string', 'link' => 'nullable|string|max:255',
                     'position' => 'required|in:hero,promo,popup', 'sort_order' => 'integer|min:0', 'starts_at' => 'nullable|date', 'ends_at' => 'nullable|date', 'is_active' => 'boolean'],
             ],
             'pages' => [

@@ -35,7 +35,7 @@ class StoreCatalogController
             $inStock = fn ($q) => $q->where('status', 'active')->whereHas('variants.inventory', fn ($i) => $i->whereRaw('on_hand - reserved > 0'));
             $banners = Banner::where('is_active', true)->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
                 ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', now()))->orderBy('sort_order')->get()
-                ->map(fn ($b) => ['id' => $b->id, 'title' => $b->title, 'position' => $b->position, 'link' => $b->link, 'image' => storage_url($b->image_path), 'mobile_image' => storage_url($b->mobile_image_path)]);
+                ->map(fn ($b) => ['id' => $b->id, 'title' => $b->title, 'heading' => $b->heading, 'description' => $b->description, 'position' => $b->position, 'link' => $b->link, 'image' => storage_url($b->image_path), 'mobile_image' => storage_url($b->mobile_image_path)]);
             $flash = collect($this->pricing->activePromotions())->sortBy('ends_at')->first();
 
             return ['data' => [

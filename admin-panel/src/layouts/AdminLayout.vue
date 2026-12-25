@@ -39,7 +39,7 @@ const MENU = [
   { title: 'Sản phẩm', items: [{ to: '/products', icon: 'products', label: 'Danh sách sản phẩm', perm: ['product:read'] }, { to: '/catalog', icon: 'catalog', label: 'Phân loại sản phẩm', perm: ['product:read'] }, { to: '/reviews', icon: 'star', label: 'Đánh giá của khách', perm: ['content:manage'] }] },
   { title: 'Kho hàng', items: [
     { to: '/inventory', icon: 'inventory', label: 'Tồn kho & nhập kho', perm: ['inventory:read'] } ] },
-  { title: 'Marketing', items: [{ to: '/marketing/coupons', icon: 'ticket', label: 'Mã giảm giá', perm: ['marketing:manage'] }] },
+  { title: 'Marketing', items: [{ to: '/marketing/banners', icon: 'image', label: 'Banner', perm: ['marketing:manage'] }, { to: '/marketing/coupons', icon: 'ticket', label: 'Mã giảm giá', perm: ['marketing:manage'] }] },
   { title: 'Cài đặt', items: [
     { to: '/settings', icon: 'settings', label: 'Cài đặt cửa hàng', perm: ['settings:manage'] },
     { to: '/settings/staff', icon: 'lock', label: 'Nhân viên', perm: ['staff:manage'] } ] },
