@@ -65,6 +65,10 @@ $phpVer = Get-NativeOutput 'php -r "echo PHP_EOL, PHP_VERSION;"' | Select-Object
 Info "PHP $phpVer — $phpExe"
 # Cảnh báo lúc khởi động PHP (extension hỏng / không khớp phiên bản) → hiện ra để biết mà sửa
 $phpWarn = @(cmd /c 'php -m 2>&1') | Where-Object { $_ -match '^\s*(PHP )?(Warning|Fatal)|Unable to|blocked' } | ForEach-Object { ($_ -replace '^\s*PHP\s+', '' -replace '\s+', ' ').Trim() } | Select-Object -Unique
+# "Module ... is already loaded" = extension khai báo 2 lần trong php.ini → vô hại, chỉ nhắc một dòng
+$dupMods = @($phpWarn | Where-Object { $_ -match 'already loaded' })
+$phpWarn = @($phpWarn | Where-Object { $_ -notmatch 'already loaded' })
+if ($dupMods) { Info "php.ini khai báo trùng $($dupMods.Count) extension (vô hại). Dọn: xem mục 'Lỗi thường gặp' trong setup-window.md" }
 if ($phpWarn) {
   $phpWarn | ForEach-Object { Warn $_.Trim() }
   Warn "PHP báo lỗi extension ở trên. Thường do php.ini ($env:PHPRC) thuộc bản PHP khác với $phpExe, hoặc DLL bị Windows chặn (chạy: Get-ChildItem $phpDir -Recurse | Unblock-File)."
@@ -76,6 +80,23 @@ if ($missing) {
   if (-not $ini) { Fail "PHP thiếu extension: $($missing -join ', '). PHP không nạp php.ini nào — tạo $phpDir\php.ini hoặc đặt biến môi trường PHPRC=$phpDir" }
   Fail "PHP thiếu extension: $($missing -join ', '). Bật 'extension=...' và đặt extension_dir tuyệt đối trong $ini"
 }
+
+# Tăng tốc PHP cho dev: php.ini-development để opcache.enable_cli=0 → mỗi request biên dịch lại toàn bộ Laravel
+# (~0.5–1s/request trên Windows), mà server tích hợp trên Windows chỉ xử lý 1 request/lần (PHP_CLI_SERVER_WORKERS không hỗ trợ).
+# Bật OPcache bằng file .ini bổ sung qua PHP_INI_SCAN_DIR: mọi tiến trình php con (kể cả `php -S` do artisan serve tạo) đều nhận,
+# không cần sửa php.ini của người dùng.
+$iniDir = Join-Path $Logs 'php-ini'
+New-Item -ItemType Directory -Force $iniDir | Out-Null
+$speedIni = @(
+  'opcache.enable=1', 'opcache.enable_cli=1', 'opcache.validate_timestamps=1', 'opcache.revalidate_freq=0',
+  'opcache.memory_consumption=256', 'opcache.max_accelerated_files=20000', 'realpath_cache_size=4096K', 'realpath_cache_ttl=600'
+)
+if ($phpMods -notcontains 'zend opcache') {
+  if (Test-Path (Join-Path $phpDir 'ext\php_opcache.dll')) { $speedIni = @('zend_extension=opcache') + $speedIni }
+  else { Info 'Không có php_opcache.dll → API chạy không có OPcache (chậm hơn)' }
+}
+Set-Content (Join-Path $iniDir 'zz-dev-speed.ini') $speedIni -Encoding ascii
+$env:PHP_INI_SCAN_DIR = if ($env:PHP_INI_SCAN_DIR) { "$env:PHP_INI_SCAN_DIR;$iniDir" } else { $iniDir }
 
 # 2. Đọc api/.env
 $envFile = Join-Path $Api '.env'
@@ -252,6 +273,20 @@ try {
   }
   Write-Host ("`r" + ' ' * $width + "`r") -NoNewline
   foreach ($t in $targets | Where-Object { -not $_.Up }) { Write-Host "✘ $($t.Name) chưa lên sau ${limit}s — xem .logs\$($t.Log).log" -ForegroundColor Red; Show-LogTail $t.Log }
+
+  # Đo tốc độ API (lần 1 làm nóng OPcache, lấy lần 2) → biết chậm do API hay do trình duyệt/Nuxt
+  if ($targets[0].Up) {
+    $ms = foreach ($i in 1..2) {
+      $sw2 = [Diagnostics.Stopwatch]::StartNew()
+      try { Invoke-WebRequest 'http://127.0.0.1:8000/api/v1/products?limit=12' -UseBasicParsing -TimeoutSec 30 | Out-Null } catch {}
+      $sw2.ElapsedMilliseconds
+    }
+    $t2 = $ms[-1]
+    if ($t2 -lt 500) { Ok "API /products trả lời trong $t2 ms" }
+    else {
+      Warn "API /products mất $t2 ms (chậm). Thử: thêm thư mục dự án vào Windows Security → Virus & threat protection → Exclusions; kiểm tra DB_HOST là MySQL trên máy (127.0.0.1) chứ không phải DB ở xa."
+    }
+  }
 
   Write-Host @"
 

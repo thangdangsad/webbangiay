@@ -239,6 +239,7 @@ Mở http://localhost:3000 (cửa hàng) và http://localhost:5173 (quản trị
 | `Thiếu 'php'` / `Thiếu 'composer'` | Làm lại bước cài PHP; mở PowerShell **mới** để nhận PATH. |
 | `PHP thiếu extension ... không nạp php.ini nào` | Chạy `[Environment]::SetEnvironmentVariable('PHPRC','C:\php','User')`, mở PowerShell mới. |
 | `... has been blocked` khi chạy `php` | Smart App Control đang bật (bước 0), rồi `Get-ChildItem C:\php -Recurse \| Unblock-File`. |
+| `Module "xxx" is already loaded` / `php.ini khai báo trùng` | Vô hại. Dọn bằng: `$ini='C:\php\php.ini'; $seen=@{}; (Get-Content $ini) \| % { if ($_ -match '^\s*extension\s*=\s*(\S+)') { if ($seen[$matches[1]]) { ";$_" } else { $seen[$matches[1]]=1; $_ } } else { $_ } } \| Set-Content $ini` |
 | `MySQL chưa chạy ở 127.0.0.1:3306` | `services.msc` → `MySQL80`/`MySQL84` → Start; hoặc sửa `DB_PORT` cho đúng (`SHOW VARIABLES LIKE 'port';`). |
 | `MySQL từ chối đăng nhập` | Sửa `DB_USERNAME`/`DB_PASSWORD` trong `api\.env`. |
 | `Redis chưa chạy` | `Start-Service Memurai` (PowerShell admin). |
