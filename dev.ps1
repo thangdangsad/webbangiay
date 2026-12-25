@@ -30,6 +30,12 @@ if ($Stop) { Push-Location $Api; docker compose down; Pop-Location; exit 0 }
 if ($ResetDb) { $Fresh = $true }
 
 Need php; Need composer; Need node; Need npm
+$phpMods = (php -m 2>$null) | ForEach-Object { $_.Trim().ToLower() }
+$missing = @('openssl', 'curl', 'mbstring', 'fileinfo', 'pdo_mysql', 'gd', 'intl', 'zip') | Where-Object { $phpMods -notcontains $_ }
+if ($missing) {
+  $ini = (php -r 'echo php_ini_loaded_file() ?: "(chưa có php.ini)";')
+  Fail "PHP thiếu extension: $($missing -join ', '). Bật 'extension=...' và đặt extension_dir tuyệt đối trong $ini"
+}
 
 # 1. Đọc api/.env
 $envFile = Join-Path $Api '.env'
@@ -85,7 +91,7 @@ if ($services.Count -gt 0) {
   }
   Ok 'Hạ tầng Docker sẵn sàng'
 } else {
-  Info "DB ($DbHost) và Redis ($RedisHost) không ở máy local → bỏ qua Docker"
+  Info 'Không cần Docker'
 }
 
 # 4. API: composer, key, storage, migrate, seed
