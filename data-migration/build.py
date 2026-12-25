@@ -17,6 +17,11 @@ Quy tắc làm sạch chính (xem README.md):
 import argparse, csv, hashlib, os, re, sys, unicodedata, uuid, collections, concurrent.futures as cf
 from pathlib import Path
 
+# Windows với bảng mã không phải UTF-8 (vd. GBK/cp1252) → print tiếng Việt bị UnicodeEncodeError
+for _s in (sys.stdout, sys.stderr):
+    try: _s.reconfigure(encoding='utf-8', errors='replace')
+    except Exception: pass
+
 ROOT = Path(__file__).resolve().parent
 ID_BASE = 1000  # id sản phẩm bắt đầu từ đây (seeder demo dùng 1..16)
 

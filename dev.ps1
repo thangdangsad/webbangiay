@@ -18,6 +18,8 @@ $pathParts = @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Enviro
 $defaultDirs = @('C:\php', "$env:ProgramFiles\nodejs", "$env:LOCALAPPDATA\Programs\Python\Launcher", "$env:APPDATA\Composer\vendor\bin", "$env:ProgramData\ComposerSetup\bin") +
   @(Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*", "$env:ProgramFiles\Python3*", "$env:ProgramFiles\MySQL\MySQL Server *\bin", "$env:ProgramFiles\Memurai*" -Directory -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | ForEach-Object FullName)
 $env:Path = (($pathParts + ($defaultDirs | Where-Object { Test-Path $_ })) | Where-Object { $_ } | ForEach-Object { $_.TrimEnd('\') } | Select-Object -Unique) -join ';'
+# Python luôn dùng UTF-8 (máy có bảng mã GBK/cp1252 sẽ lỗi khi in tiếng Việt)
+$env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'
 # PHPRC (thư mục chứa php.ini): lấy từ biến User/Machine; chưa đặt mà có C:\php\php.ini thì dùng luôn
 if (-not $env:PHPRC) {
   $env:PHPRC = [Environment]::GetEnvironmentVariable('PHPRC', 'User')

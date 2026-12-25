@@ -20,7 +20,15 @@ Ket qua: data/raw_shoes_<YYYY-MM-DD>.csv va anh dai dien trong data/images_shoes
 import argparse
 import csv
 import os
+import sys
 import time
+
+# Windows với bảng mã không phải UTF-8 (vd. GBK/cp1252) → print tiếng Việt bị UnicodeEncodeError
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 import requests
 

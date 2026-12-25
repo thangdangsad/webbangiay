@@ -21,6 +21,10 @@ for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*" "%ProgramFiles%\MySQL\M
 if not defined PHPRC for /f "usebackq delims=" %%P in (`powershell -NoProfile -Command "$v=[Environment]::GetEnvironmentVariable('PHPRC','User'); if(-not $v){$v=[Environment]::GetEnvironmentVariable('PHPRC','Machine')}; $v"`) do set "PHPRC=%%P"
 if not defined PHPRC if exist "C:\php\php.ini" set "PHPRC=C:\php"
 
+rem Python luôn dùng UTF-8 (máy có bảng mã GBK/cp1252 sẽ lỗi khi in tiếng Việt)
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
+
 set "ENVFILE=api\.env"
 set "SQL=data-migration\import_products.sql"
 set "CNF=%TEMP%\solehouse-mysql-%RANDOM%.cnf"
