@@ -8,7 +8,7 @@
 <script setup lang="ts">
 const slug = String(useRoute().params.slug)
 const { $api } = useNuxtApp()
-const { data: cats } = await useAsyncData('cats-flat', async () => (await $api('/categories')).data)
+const { data: cats } = await useAsyncData('cats-flat', async () => (await $api('/categories')).data, { getCachedData: keepCached })
 const name = computed(() => {
   for (const c of cats.value ?? []) {
     if (c.slug === slug) return c.name

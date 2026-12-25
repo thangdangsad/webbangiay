@@ -56,7 +56,7 @@ const ranges = [
 const { data: meta } = await useAsyncData('listing-meta', async () => {
   const [a, b, c] = await Promise.all([$api('/attributes'), $api('/brands'), $api('/categories')])
   return { colors: a.data.colors, sizes: a.data.sizes.filter((s: any) => s.system === 'EU'), brands: b.data, categories: c.data }
-})
+}, { getCachedData: keepCached })
 const colors = computed(() => meta.value?.colors ?? [])
 const sizes = computed(() => meta.value?.sizes ?? [])
 const brands = computed(() => meta.value?.brands ?? [])
@@ -68,7 +68,9 @@ const params = computed(() => {
   if (props.mode === 'sale') p.on_sale = 1
   return p
 })
-const { data: res, pending } = await useAsyncData(() => `list-${props.mode}-${JSON.stringify(params.value)}`, () => $api('/products', { query: params.value }), { watch: [params] })
+// lazy: chuyển trang / đổi bộ lọc ngay lập tức, lưới hiện khung chờ trong lúc tải (SSR vẫn render sẵn sản phẩm).
+// Key phụ thuộc params nên đổi bộ lọc là tự tải lại — không cần thêm `watch` (sẽ gọi API 2 lần).
+const { data: res, pending } = useAsyncData(() => `list-${props.mode}-${JSON.stringify(params.value)}`, () => $api('/products', { query: params.value }), { lazy: true })
 
 const list = (k: string) => (q.value[k] ? String(q.value[k]).split(',') : [])
 function push(query: Record<string, any>) { return navigateTo({ path: route.path, query }) }
