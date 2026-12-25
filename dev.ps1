@@ -43,8 +43,7 @@ $localHosts = @('127.0.0.1', 'localhost', 'mysql', 'redis')
 $DbHost = EnvGet 'DB_HOST' '127.0.0.1'; $DbName = EnvGet 'DB_DATABASE' 'shoe'
 $DbUser = EnvGet 'DB_USERNAME' 'shoe'; $DbPass = EnvGet 'DB_PASSWORD' 'password'
 $RedisHost = EnvGet 'REDIS_HOST' '127.0.0.1'
-$LocalDb = $localHosts -contains $DbHost
-$LocalRedis = $localHosts -contains $RedisHost
+$DbPort = [int](EnvGet 'DB_PORT' '3306'); $RedisPort = [int](EnvGet 'REDIS_PORT' '6379')
 
 # 2. Kiểm tra cổng
 function PortBusy($p) {
@@ -53,7 +52,13 @@ function PortBusy($p) {
 }
 foreach ($p in 8000, 3000, 5173) { if (PortBusy $p) { Fail "Cổng $p đang bị chiếm — hãy tắt tiến trình đang chạy rồi chạy lại." } }
 
-# 3. Hạ tầng Docker (chỉ khi dùng DB/Redis local)
+# MySQL/Redis local đã chạy sẵn (cài thẳng trên Windows: MySQL, Laragon, Memurai...) → không cần Docker cho phần đó
+$LocalDb = ($localHosts -contains $DbHost) -and -not (PortBusy $DbPort)
+$LocalRedis = ($localHosts -contains $RedisHost) -and -not (PortBusy $RedisPort)
+if (($localHosts -contains $DbHost) -and -not $LocalDb) { Info "MySQL đã chạy sẵn ở cổng $DbPort → dùng luôn, không qua Docker" }
+if (($localHosts -contains $RedisHost) -and -not $LocalRedis) { Info "Redis đã chạy sẵn ở cổng $RedisPort → dùng luôn, không qua Docker" }
+
+# 3. Hạ tầng Docker (chỉ cho phần MySQL/Redis local chưa chạy)
 $services = @(); if ($LocalDb) { $services += 'mysql' }; if ($LocalRedis) { $services += 'redis' }
 if ($services.Count -gt 0) {
   Need docker
