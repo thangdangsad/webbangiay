@@ -8,7 +8,7 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;colo
 a{color:inherit;text-decoration:none}
 img{display:block;max-width:100%}
 button{font:inherit;cursor:pointer}
-.container{max-width:1200px;margin:0 auto;padding:0 20px}
+.container{max-width:1760px;margin:0 auto;padding:0 clamp(20px,3vw,48px)}
 
 /* top bar + header */
 .topbar{background:var(--accent);color:#fff;font-size:13px;text-align:center;padding:8px}
@@ -50,7 +50,7 @@ nav.main .container{display:flex;align-items:center;gap:28px;height:46px}
 .hero h1{font-size:46px;line-height:1.08;letter-spacing:-1.5px;margin:14px 0}
 .hero p{color:var(--muted);margin-bottom:22px;max-width:420px}
 .shoe{aspect-ratio:1/1;display:grid;place-items:center;font-size:120px}
-.hero .shoe{font-size:200px;transform:rotate(-12deg)}
+.hero .shoe{aspect-ratio:auto;height:420px;font-size:200px;transform:rotate(-12deg)}
 
 /* sections */
 .sec{margin:48px 0}
@@ -66,6 +66,7 @@ nav.main .container{display:flex;align-items:center;gap:28px;height:46px}
 /* product card */
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
 .grid.g3{grid-template-columns:repeat(3,1fr)}
+@media(min-width:1400px){.grid.g3{grid-template-columns:repeat(4,1fr)}}
 .card{position:relative}
 .card .img{background:var(--soft);border-radius:var(--r);aspect-ratio:1/1;display:grid;place-items:center;font-size:84px;transition:.2s}
 .card:hover .img{transform:translateY(-3px);box-shadow:var(--shadow)}
