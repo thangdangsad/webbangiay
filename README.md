@@ -22,7 +22,19 @@ Một lệnh ở thư mục gốc để chạy cả backend và 2 frontend:
 
 **Yêu cầu:** Docker, Node.js + npm. PHP không bắt buộc: nếu máy không có PHP 8.3+ và Composer thì script tự build rồi dùng image Docker `shoe-php-dev` (từ `deploy/Dockerfile.dev`; đổi bằng biến môi trường `DOCKER_PHP_IMAGE`). Chạy trên Linux/macOS (bash) và Windows qua **WSL2** — hướng dẫn cài đặt từng bước: [`setup-window.md`](setup-window.md).
 
-**Script làm gì, theo thứ tự**
+### Windows không dùng WSL/Docker: `dev.cmd`
+
+Cài PHP 8.3 + Composer, MySQL 8, Redis (Memurai), Node.js, Python + Pillow thẳng trên Windows (từng bước: [Phụ lục trong `setup-window.md`](setup-window.md#phụ-lục-chạy-bằng-powershell-không-dùng-wsl-không-dùng-docker)), sửa `api\.env` cho khớp MySQL, rồi:
+
+```powershell
+.\dev.cmd              # chạy tất cả; Ctrl+C để dừng
+.\dev.cmd -Fresh       # xóa sạch DB rồi migrate + seed lại
+.\dev.cmd -ImportData  # sau khi crawl: backup DB → build.py → nạp sản phẩm → xóa cache
+```
+
+Làm giống `dev.sh` (tự tạo database, composer/npm install, migrate, seed, nạp sản phẩm crawl lần đầu, chạy API + queue + scheduler + 2 frontend, log ở `.logs\`), nhưng dùng MySQL/Redis đang chạy trên máy thay vì Docker.
+
+**`dev.sh` làm gì, theo thứ tự**
 1. Kiểm tra cổng 8000, 3000, 5173 còn trống; nếu bị chiếm thì báo lỗi và dừng (không chạy chồng).
 2. Tạo `api/.env` từ `.env.example` nếu chưa có.
 3. Khởi động MySQL + Redis bằng Docker (dữ liệu MySQL ở volume Docker `shoe-mysql`) và chờ sẵn sàng.

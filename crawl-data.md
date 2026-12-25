@@ -80,14 +80,14 @@ Mở http://localhost:3000 để kiểm tra.
 
 ---
 
-## Windows (PowerShell, không dùng WSL)
+## Windows (PowerShell, không dùng WSL, không dùng Docker)
 
-Cần làm xong phần *Phụ lục: chạy bằng PowerShell* trong [`setup-window.md`](setup-window.md) trước.
+Cần chạy được `.\dev.cmd` trước (MySQL, Memurai, PHP đã cài; xem *Phụ lục: chạy bằng PowerShell* trong [`setup-window.md`](setup-window.md)).
 
 ### Cài một lần
 
 ```powershell
-py -m pip install requests pillow
+py -m pip install -r Scraping\requirements.txt
 ```
 
 ### Bước 1. Crawl
@@ -99,32 +99,20 @@ py shoes_scraper.py --sports
 cd ..
 ```
 
-### Bước 2. Xử lý ảnh và tạo file SQL
+### Bước 2 + 3. Tạo ảnh, SQL rồi nạp vào database (một lệnh)
 
 ```powershell
-py data-migration\build.py --src Scraping\data
+.\dev.cmd -ImportData
 ```
 
-### Bước 3. Backup rồi nhập vào database
+Lệnh này lần lượt:
 
-PowerShell không nạp file bằng `<` được, nên chép file vào container rồi mới chạy.
+1. Backup database ra `.logs\backup-<ngày-giờ>.sql`. Backup lỗi thì dừng, chưa đụng gì vào dữ liệu.
+2. Chạy `data-migration\build.py`: làm sạch dữ liệu, xử lý ảnh, sinh `import_products.sql`.
+3. Nạp `import_products.sql` vào MySQL bằng `mysql.exe` (tự tìm trong `C:\Program Files\MySQL\...`), lấy user/mật khẩu từ `api\.env`.
+4. Xóa cache Laravel.
 
-```powershell
-cd api
-docker compose up -d mysql redis
-
-# backup
-docker compose exec mysql sh -c 'exec mysqldump -uroot -p$MYSQL_ROOT_PASSWORD --no-tablespaces --result-file=/tmp/backup.sql $MYSQL_DATABASE'
-docker compose cp mysql:/tmp/backup.sql ..\backup.sql
-
-# nhập
-docker compose cp ..\data-migration\import_products.sql mysql:/tmp/products.sql
-docker compose exec mysql sh -c 'exec mysql -uroot -p$MYSQL_ROOT_PASSWORD --default-character-set=utf8mb4 $MYSQL_DATABASE -e ''source /tmp/products.sql'''
-
-# xóa cache
-php artisan cache:clear
-cd ..
-```
+Web đang chạy thì không cần tắt, tải lại trang là thấy sản phẩm mới. Lệnh in sẵn câu lệnh để quay lại bản backup nếu cần.
 
 ---
 
@@ -141,9 +129,9 @@ git push
 Trên máy kia:
 
 1. `git pull`
-2. Chạy **Bước 2** (tạo ảnh) rồi **Bước 3** (nhập) ở trên.
+2. Chạy **Bước 2** (tạo ảnh) rồi **Bước 3** (nhập) ở trên. Trên Windows: `.\dev.cmd -ImportData`.
 
-`./dev.sh` chỉ tự nhập khi database **chưa có** sản phẩm crawl nào (ví dụ máy mới clone). Máy đã có dữ liệu thì phải tự chạy Bước 3.
+`./dev.sh` và `.\dev.cmd` chỉ tự nhập khi database **chưa có** sản phẩm crawl nào (ví dụ máy mới clone). Máy đã có dữ liệu thì phải tự chạy Bước 3 (Windows: `.\dev.cmd -ImportData`).
 
 > Repo đang để **public**, nên dữ liệu và ảnh crawl được ai cũng xem được.
 
@@ -153,7 +141,8 @@ Trên máy kia:
 |---|---|
 | `No module named 'requests'` hoặc `'PIL'` | Làm lại phần *Cài một lần*. |
 | `HTTP 429, cho ...s roi thu lai` | Shop đang giới hạn tốc độ. Scraper tự chờ và thử lại. |
-| `No such container: api-mysql-1` | Chạy `docker ps` để xem tên container MySQL (phụ thuộc tên thư mục), hoặc chưa bật `./dev.sh`. |
+| `No such container: api-mysql-1` (Ubuntu) | Chạy `docker ps` để xem tên container MySQL (phụ thuộc tên thư mục), hoặc chưa bật `./dev.sh`. |
+| `MySQL từ chối đăng nhập` (Windows) | Sửa `DB_USERNAME`/`DB_PASSWORD` trong `api\.env` cho đúng tài khoản MySQL. |
 | Web vẫn hiện dữ liệu cũ | Chạy lại lệnh xóa cache, hoặc đợi vài phút. |
 | Nhập xong sản phẩm không có ảnh | Chạy lại Bước 2 trên chính máy đó. |
-| Muốn quay lại dữ liệu trước khi nhập | Nạp file backup giống cách nhập ở Bước 3, thay tên file. |
+| Muốn quay lại dữ liệu trước khi nhập | Nạp file backup giống cách nhập ở Bước 3, thay tên file. Windows: dùng câu lệnh `-ImportData` in ra ở cuối. |

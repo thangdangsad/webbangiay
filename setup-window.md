@@ -2,7 +2,7 @@
 
 Làm lần lượt từ **Bước 1 đến Bước 6**. Cách này dùng **WSL2** (Linux chạy bên trong Windows) và chỉ cần một lệnh `./dev.sh`.
 
-Không muốn dùng WSL? Xem [Phụ lục: chạy bằng PowerShell](#phụ-lục-chạy-bằng-powershell-không-dùng-wsl).
+Không muốn dùng WSL/Docker? Xem [Phụ lục: chạy bằng PowerShell](#phụ-lục-chạy-bằng-powershell-không-dùng-wsl-không-dùng-docker): cài PHP, MySQL, Memurai thẳng trên Windows rồi chạy `.\dev.cmd`.
 
 **Yêu cầu máy:** Windows 10 22H2 trở lên hoặc Windows 11, RAM từ 8 GB (nên 16 GB), trống khoảng 15 GB, đã bật Virtualization (VT-x / SVM) trong BIOS.
 
@@ -144,55 +144,104 @@ Tất cả gõ trong 🟧 **Ubuntu**, tại thư mục `~/webbangiay`:
 
 ---
 
-## Phụ lục: chạy bằng PowerShell (không dùng WSL)
+## Phụ lục: chạy bằng PowerShell (không dùng WSL, không dùng Docker)
 
-Cách này nhiều bước hơn và `dev.sh` không chạy được. Chỉ dùng khi không cài được WSL.
+Mọi thứ cài thẳng trên Windows, chạy bằng `.\dev.cmd`. Các lệnh gõ trong 🟦 **PowerShell**.
 
-**Cài trước:**
-
-- Docker Desktop và Git for Windows.
-- Node.js 22.
-- PHP 8.3 và Composer (dễ nhất là [Laragon](https://laragon.org/download/)). Trong `php.ini` bật `gd`, `pdo_mysql`, `mbstring`, `intl`, `zip`, `fileinfo`, `bcmath`. **Không** bật MySQL của Laragon.
-- Python 3, sau đó `py -m pip install pillow`.
-
-**Chuẩn bị (chỉ làm một lần)**, 🟦 **PowerShell**:
+### 0. Tắt Smart App Control (nếu đang bật)
 
 ```powershell
-cd C:\dev
-git clone https://github.com/thangdangsad/webbangiay.git
-cd webbangiay\api
-copy .env.example .env
-docker compose up -d mysql redis
-# PHP trên Windows không có pcntl/posix nên phải bỏ qua khi cài
-composer install --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
-php artisan key:generate
-php artisan storage:link
-php artisan migrate --seed
+(Get-MpComputerStatus).SmartAppControlState
 ```
 
-**Tạo ảnh và nhập sản phẩm (một lần):**
+Nếu ra `On`: **Windows Security → App & browser control → Smart App Control settings → Off**. Khi bật, nó chặn DLL của PHP và bộ cài Memurai (lỗi `1603`). Tắt rồi không bật lại được nếu không cài lại Windows.
+
+### 1. Cài phần mềm (một lần)
+
+**Node.js 22, Git, Python 3**: cài từ trang chủ, rồi `py -m pip install pillow`.
+
+**PHP 8.3 + Composer** (vào `C:\php`), dán cả khối:
 
 ```powershell
-cd C:\dev\webbangiay
-py data-migration\build.py --src Scraping\data
-cd api
-docker compose cp ..\data-migration\import_products.sql mysql:/tmp/products.sql
-docker compose exec mysql mysql -uroot -ppassword --default-character-set=utf8mb4 shoe -e "source /tmp/products.sql"
-php artisan cache:clear
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; $ProgressPreference = 'SilentlyContinue'
+$php = 'C:\php'
+New-Item -ItemType Directory -Force $php | Out-Null
+Invoke-WebRequest 'https://windows.php.net/downloads/releases/latest/php-8.3-nts-Win32-vs16-x64-latest.zip' -OutFile "$env:TEMP\php.zip"
+Expand-Archive "$env:TEMP\php.zip" $php -Force
+Copy-Item "$php\php.ini-development" "$php\php.ini" -Force
+Add-Content "$php\php.ini" @"
+
+extension_dir = "C:\php\ext"
+extension=curl
+extension=fileinfo
+extension=gd
+extension=intl
+extension=mbstring
+extension=openssl
+extension=pdo_mysql
+extension=zip
+extension=sodium
+"@
+Invoke-WebRequest 'https://getcomposer.org/download/latest-stable/composer.phar' -OutFile "$php\composer.phar"
+Set-Content "$php\composer.bat" '@php "%~dp0composer.phar" %*' -Encoding ascii
+Get-ChildItem $php -Recurse | Unblock-File
+[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ";$php", 'User')
+[Environment]::SetEnvironmentVariable('PHPRC', $php, 'User')
+$env:Path += ";$php"; $env:PHPRC = $php
+php --ini; php -m; composer -V
 ```
 
-**Chạy (mỗi lần dùng)**, mở 4 cửa sổ PowerShell:
+✅ `Loaded Configuration File` là `C:\php\php.ini`, `php -m` có `curl gd intl mbstring openssl pdo_mysql zip`. Báo thiếu `VCRUNTIME140.dll` thì cài https://aka.ms/vs/17/release/vc_redist.x64.exe.
+
+**MySQL 8**: tải *MySQL Installer* tại https://dev.mysql.com/downloads/installer/ (bản 2 MB hay 300 MB đều được), chọn **Server only**, port **3306**, đặt mật khẩu root, để chạy như **Windows Service**. Cài MySQL 8.1+ bằng MSI thì sau đó chạy thêm **MySQL Configurator** để tạo service.
+
+**Redis (Memurai)**, PowerShell admin:
 
 ```powershell
-# Cửa sổ 1: API
-cd C:\dev\webbangiay\api; docker compose up -d mysql redis; php artisan serve --port=8000
-
-# Cửa sổ 2: hàng đợi (gửi email)
-cd C:\dev\webbangiay\api; php artisan queue:work
-
-# Cửa sổ 3: cửa hàng
-cd C:\dev\webbangiay\storefront; npm install; npm run dev
-
-# Cửa sổ 4: quản trị
-cd C:\dev\webbangiay\admin-panel; npm install; npm run dev
+winget install Memurai.MemuraiDeveloper
+memurai-cli ping
 ```
+
+✅ In ra `PONG`.
+
+### 2. Cấu hình `api\.env` (một lần)
+
+```powershell
+copy api\.env.example api\.env
+```
+
+Sửa các dòng sau cho khớp MySQL vừa cài (database `shoe` được `dev.cmd` tự tạo):
+
+```
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=shoe
+DB_USERNAME=root
+DB_PASSWORD=<mật khẩu root MySQL>
+REDIS_HOST=127.0.0.1
+REDIS_PORT=6379
+```
+
+### 3. Chạy (mỗi lần dùng)
+
+```powershell
+.\dev.cmd            # cài composer/npm, migrate, seed, nạp sản phẩm (lần đầu) rồi chạy cả 5 tiến trình; Ctrl+C để dừng
+.\dev.cmd -Fresh     # xóa sạch DB rồi migrate + seed lại
+.\dev.cmd -ImportData  # sau khi crawl: backup → build.py → nạp sản phẩm → xóa cache (xem crawl-data.md)
+```
+
+Mở http://localhost:3000 (cửa hàng) và http://localhost:5173 (quản trị). MySQL và Memurai là service Windows, tự chạy khi bật máy.
+
+### Lỗi thường gặp (PowerShell)
+
+| Thông báo của `dev.cmd` | Cách xử lý |
+|---|---|
+| `Thiếu 'php'` / `Thiếu 'composer'` | Làm lại bước cài PHP; mở PowerShell **mới** để nhận PATH. |
+| `PHP thiếu extension ... không nạp php.ini nào` | Chạy `[Environment]::SetEnvironmentVariable('PHPRC','C:\php','User')`, mở PowerShell mới. |
+| `... has been blocked` khi chạy `php` | Smart App Control đang bật (bước 0), rồi `Get-ChildItem C:\php -Recurse \| Unblock-File`. |
+| `MySQL chưa chạy ở 127.0.0.1:3306` | `services.msc` → `MySQL80`/`MySQL84` → Start; hoặc sửa `DB_PORT` cho đúng (`SHOW VARIABLES LIKE 'port';`). |
+| `MySQL từ chối đăng nhập` | Sửa `DB_USERNAME`/`DB_PASSWORD` trong `api\.env`. |
+| `Redis chưa chạy` | `Start-Service Memurai` (PowerShell admin). |
+| `REDIS_HOST=redis là tên trong Docker` | Sửa `api\.env`: `REDIS_HOST=127.0.0.1`. |
+| `Thiếu Pillow` | `py -m pip install pillow` rồi chạy lại. |
+| `Cổng 8000/3000/5173 đang bị chiếm` | Tắt cửa sổ `dev.cmd` cũ, hoặc `Get-NetTCPConnection -LocalPort 3000` để xem tiến trình. |
