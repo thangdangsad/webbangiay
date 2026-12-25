@@ -84,8 +84,10 @@ if ($MysqlExe) {
 # Sinh ảnh + SQL sản phẩm từ Scraping/data bằng build.py
 $sqlImport = Join-Path $Root 'data-migration\import_products.sql'
 function Build-ProductData {
-  $py = if (Get-Command py -ErrorAction SilentlyContinue) { 'py' } elseif (Get-Command python -ErrorAction SilentlyContinue) { 'python' } else { $null }
-  if (-not $py) { Warn 'Thiếu Python → không tạo được ảnh sản phẩm'; return $false }
+  # "python" của Microsoft Store chỉ là lối tắt giả → thử chạy thật
+  $py = $null
+  foreach ($c in 'py', 'python') { cmd /c "$c -c `"import sys`" >nul 2>&1"; if ($LASTEXITCODE -eq 0) { $py = $c; break } }
+  if (-not $py) { Warn 'Thiếu Python (lệnh python của Microsoft Store không dùng được) → cài Python từ python.org rồi mở PowerShell mới'; return $false }
   cmd /c "$py -c `"import PIL`" >nul 2>&1"
   if ($LASTEXITCODE -ne 0) { Warn "Thiếu Pillow → chạy '$py -m pip install pillow' rồi chạy lại"; return $false }
   Info 'Tạo ảnh + SQL sản phẩm từ Scraping\data (vài phút; log: .logs\build-data.log)...'
