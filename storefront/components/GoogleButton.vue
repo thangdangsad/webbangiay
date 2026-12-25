@@ -16,7 +16,7 @@ const btn = ref<HTMLElement | null>(null); const err = ref('')
 
 async function onCredential(resp: { credential: string }) {
   err.value = ''
-  try { await auth.loginGoogle(resp.credential); await navigateTo(String(route.query.redirect || '/tai-khoan')) } catch (e: any) { err.value = e.message }
+  try { await auth.loginGoogle(resp.credential); await navigateTo(backTo(route.query.redirect)) } catch (e: any) { err.value = e.message }
 }
 onMounted(() => {
   if (!clientId.value) return

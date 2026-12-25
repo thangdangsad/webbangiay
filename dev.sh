@@ -93,10 +93,20 @@ else
 fi
 # Nhập dữ liệu sản phẩm thật (crawl) nếu đã build (data-migration/build.py) và DB chưa có
 SQL_IMPORT="$ROOT/data-migration/import_products.sql"
+# Ảnh đã xử lý không nằm trong git → máy mới clone thì tự tạo từ Scraping/data (vài phút, chỉ lần đầu)
+LAST_IMG=$(grep -o "products/[0-9]*/[0-9a-f-]*\.webp" "$SQL_IMPORT" 2>/dev/null | tail -1)
+if [ -n "$LAST_IMG" ] && [ ! -f "$API/storage/app/public/$LAST_IMG" ]; then
+  if python3 -c "import PIL" >/dev/null 2>&1; then
+    c_inf "Tạo ảnh sản phẩm từ Scraping/data..."
+    python3 "$ROOT/data-migration/build.py" --src "$ROOT/Scraping/data" >"$LOGS/build-data.log" 2>&1 && c_ok "Đã tạo ảnh" || c_err "Tạo ảnh lỗi, xem .logs/build-data.log"
+  else
+    c_err "Thiếu Pillow → chạy 'pip install pillow' rồi chạy lại ./dev.sh để có sản phẩm"
+  fi
+fi
 if [ -f "$SQL_IMPORT" ]; then
   REAL=$(cd "$API" && docker compose exec -T mysql mysql -uroot -p"$DB_ROOT_PASS" -N "$DB_NAME" -e "SELECT COUNT(*) FROM products WHERE id >= 1000" 2>/dev/null | tr -dc '0-9')
   if [ "${REAL:-0}" = 0 ]; then
-    if [ -d "$API/storage/app/public/products/1000" ]; then
+    if [ -f "$API/storage/app/public/$LAST_IMG" ]; then
       c_inf "Nhập dữ liệu sản phẩm thật (data-migration/import_products.sql)..."
       (cd "$API" && docker compose exec -T mysql mysql -uroot -p"$DB_ROOT_PASS" --default-character-set=utf8mb4 "$DB_NAME" < "$SQL_IMPORT") >"$LOGS/import-products.log" 2>&1 \
         && c_ok "Đã nhập sản phẩm" || c_err "Nhập sản phẩm lỗi, xem .logs/import-products.log"

@@ -1,6 +1,6 @@
 <template>
   <div class="container"><div class="auth">
-    <div class="tabs"><NuxtLink to="/dang-nhap">Đăng nhập</NuxtLink><NuxtLink class="on" to="/dang-ky">Đăng ký</NuxtLink></div>
+    <div class="tabs"><NuxtLink :to="{ path: '/dang-nhap', query: $route.query }">Đăng nhập</NuxtLink><NuxtLink class="on" :to="{ path: '/dang-ky', query: $route.query }">Đăng ký</NuxtLink></div>
     <form @submit.prevent="submit">
       <div class="fld" style="margin-bottom:14px"><label>Họ và tên</label><input v-model="f.full_name" required /><FieldError :msg="fe.full_name" /></div>
       <div class="fld" style="margin-bottom:14px"><label>Email</label><input v-model="f.email" type="email" required /><FieldError :msg="fe.email" /></div>
@@ -14,12 +14,12 @@
 </template>
 <script setup lang="ts">
 definePageMeta({ middleware: 'guest' })
-const auth = useAuthStore()
+const auth = useAuthStore(); const route = useRoute()
 const f = reactive({ full_name: '', email: '', phone: '', password: '' }); const err = ref(''); const fe = ref<Record<string, string>>({}); const busy = ref(false)
 const strength = computed(() => Math.min(100, f.password.length * 8 + (/[A-Z]/.test(f.password) ? 15 : 0) + (/\d/.test(f.password) ? 15 : 0)))
 async function submit() {
   err.value = ''; fe.value = {}; busy.value = true
-  try { await auth.register({ ...f, phone: f.phone || null }); await navigateTo('/tai-khoan') } catch (e: any) { err.value = e.message; fe.value = e.fields ?? {} } finally { busy.value = false }
+  try { await auth.register({ ...f, phone: f.phone || null }); await navigateTo(backTo(route.query.redirect)) } catch (e: any) { err.value = e.message; fe.value = e.fields ?? {} } finally { busy.value = false }
 }
 useSeoMeta({ title: 'Đăng ký', robots: 'noindex' })
 </script>

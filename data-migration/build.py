@@ -86,12 +86,36 @@ def norm_color(raw):
 CATS = {  # slug: (tên, slug cha | None)
     'sneaker': ('Sneaker', None), 'chay-bo': ('Chạy bộ', None), 'giay-da': ('Giày da', None), 'sandal': ('Sandal', None),
     'dep': ('Dép', None), 'giay-thoi-trang': ('Giày thời trang', None), 'giay-tap-di': ('Giày tập đi', None),
-    'giay-da-banh': ('Giày đá banh', None), 'quan-ao': ('Quần áo thể thao', None), 'do-boi': ('Đồ bơi', None),
+    'giay-da-banh': ('Giày đá banh', None), 'san-co-nhan-tao': ('Sân cỏ nhân tạo', 'giay-da-banh'), 'san-co-tu-nhien': ('Sân cỏ tự nhiên', 'giay-da-banh'), 'quan-ao': ('Quần áo thể thao', None), 'do-boi': ('Đồ bơi', None),
     'balo-tui': ('Balo – Túi', None), 'bong-vot': ('Bóng – Vợt', None), 'dung-cu-tap': ('Dụng cụ tập', None), 'phu-kien': ('Phụ kiện', None),
 }
+# danh mục con theo product_type (menu xổ ở storefront): cha → [(slug, tên, từ khóa)], khớp từ khóa đầu tiên
+SUBCATS = {
+    'quan-ao': [('ao-bra', 'Áo bra – Đồ lót', ('bra',)), ('ao-khoac', 'Áo khoác – Hoodie', ('khoác', 'hoodie', 'áo phao')),
+                ('ao-da-bong', 'Áo đá bóng', ('đá bóng',)), ('vay-dam', 'Váy – Đầm', ('váy', 'đầm')),
+                ('quan', 'Quần thể thao', ('quần',)), ('ao-thun', 'Áo thun – Ba lỗ – Polo', ('áo',))],
+    'do-boi': [('kinh-boi', 'Kính bơi', ('kính',)), ('non-boi', 'Nón bơi', ('mũ', 'nón')), ('quan-boi', 'Quần bơi', ('quần',)),
+               ('ao-boi', 'Áo bơi – Đồ bơi nữ', ('áo bơi', 'đồ bơi'))],
+    'balo-tui': [('balo', 'Balo', ('ba lô', 'balo')), ('tui', 'Túi', ('túi',))],
+    'phu-kien': [('vo-tat', 'Vớ – Tất', ('vớ',)), ('non-mu', 'Nón – Mũ', ('mũ', 'nón', 'băng đô')),
+                 ('gang-tay-bao-ho', 'Găng tay – Bảo hộ', ('găng', 'bảo hộ')), ('mat-kinh', 'Mắt kính', ('kính',))],
+    'bong-vot': [('qua-bong', 'Quả bóng', ('banh',)), ('vot', 'Vợt', ('vợt',))],
+    'dung-cu-tap': [('yoga', 'Yoga', ('yoga',)), ('gym', 'Gym', ('gym',)), ('massage', 'Massage – Phục hồi', ('massage',))],
+}
+for _parent, _subs in SUBCATS.items():
+    for _slug, _name, _ in _subs: CATS[_slug] = (_name, _parent)
+
+def subcategory_of(cat, ptype):
+    t = ptype.lower()
+    return next((slug for slug, _, keys in SUBCATS.get(cat, []) if any(k in t for k in keys)), cat)
+
 def category_of(ptype, name, brand):
     t = ptype.lower()
-    if 'đá bóng' in t and t.startswith('giày'): return 'giay-da-banh'
+    if 'đá bóng' in t and t.startswith('giày'):
+        n = name.lower()
+        if 'nhân tạo' in n: return 'san-co-nhan-tao'
+        if 'tự nhiên' in n: return 'san-co-tu-nhien'
+        return 'giay-da-banh'
     if not any(k in t for k in ('giày', 'dép', 'sandal')):
         if any(k in t for k in ('bơi', 'phao')): return 'do-boi'
         if any(k in t for k in ('ba lô', 'balo', 'túi')): return 'balo-tui'
@@ -219,7 +243,7 @@ def main():
         kept.append(r)
 
     # --- bảng màu tiếng Việt của Biti's để cắt đuôi tên
-    lex = sorted({clean_ws(c) for r in kept if r['site'] == 'biti' for c in r['colors'].split('|') if c.strip()}, key=len, reverse=True)
+    lex = sorted({clean_ws(c) for r in kept if r['site'] == 'biti' for c in r['colors'].split('|') if c.strip()}, key=lambda c: (-len(c), c))
 
     groups = collections.OrderedDict()
     for r in kept:
@@ -237,7 +261,7 @@ def main():
         first = g['rows'][0]
         name = g['name']
         brand = brand_of(first['brand']); brands[brand] = slugify(brand)
-        cat = category_of(first['product_type'], name, brand)
+        cat = subcategory_of(category_of(first['product_type'], name, brand), first['product_type'])
         gender = gender_of(name, first['product_type'])
         slug = slugify(name) or f'san-pham-{pid}'
         base, n = slug, 2
@@ -270,7 +294,7 @@ def main():
         for v in plist:
             variants.append(v)
         pcolors = list(dict.fromkeys(v['color'] for v in plist))
-        psizes = sorted({v['size'] for v in plist}, key=size_key)
+        psizes = sorted({v['size'] for v in plist}, key=lambda s: (size_key(s), s))
         products.append({'id': pid, 'name': name, 'slug': slug, 'brand': brand, 'cat': cat, 'gender': gender,
                          'desc': build_description(name, brand, pcolors, psizes), 'base_price': min(v['price'] for v in plist),
                          'status': 'active', 'order': idx})
@@ -286,7 +310,7 @@ def main():
     # --- ảnh: xử lý & đặt tên ổn định (uuid5 theo đường dẫn nguồn)
     by_prod = collections.defaultdict(list)
     for im in images:
-        im['name'] = str(uuid.uuid5(uuid.NAMESPACE_URL, str(im['src'])))
+        im['name'] = str(uuid.uuid5(uuid.NAMESPACE_URL, im['src'].relative_to(img_root).as_posix()))  # tên ảnh giống nhau trên mọi máy
         by_prod[im['pid']].append(im)
     final_images = []
     for pid, ims in by_prod.items():
@@ -314,6 +338,8 @@ def main():
     L.append('\n-- 2. Danh mục (chỉ thêm nếu chưa có slug)')
     for slug, (n, parent) in CATS.items():
         L.append(f'INSERT INTO categories (name, slug, sort_order, is_active, created_at, updated_at) SELECT {sql(n)}, {sql(slug)}, 0, 1, NOW(), NOW() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM categories WHERE slug = {sql(slug)});')
+        if parent:
+            L.append(f'UPDATE categories c JOIN categories p ON p.slug = {sql(parent)} SET c.parent_id = p.id WHERE c.slug = {sql(slug)};')
     L.append('\n-- 3. Màu (chỉ thêm nếu chưa có tên)')
     for n, hx in sorted(colors_used.items()):
         L.append(f'INSERT INTO colors (name, hex, created_at, updated_at) SELECT {sql(n)}, {sql(hx)}, NOW(), NOW() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM colors WHERE name = {sql(n)});')

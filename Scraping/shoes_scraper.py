@@ -43,6 +43,7 @@ SHOE_KEYWORDS = ("giày", "giay", "dép", "dep", "sandal", "clog", "slide",
                  "flip", "flat", "sneaker", "boot", "shoe", "loafer")
 
 SPORTS_FILE = "data/raw_sports_{date}.csv"
+TYPE_LIMITS = {"Giày Đá Bóng": 100}  # lay het, menu loc theo hang va loai san
 SKIP_TYPES = ("Jibbitz", "Quần Lót", "Áo Lót", "Chăm Sóc Giày")
 
 
@@ -149,7 +150,7 @@ def scrape_site(site, max_pages=None, per_type=None):
             else:
                 kind = product.get("product_type", "")
                 in_stock = any(v.get("available") for v in product.get("variants", []))
-                if not kind or kind in SKIP_TYPES or not in_stock or type_count.get(kind, 0) >= per_type:
+                if not kind or kind in SKIP_TYPES or not in_stock or type_count.get(kind, 0) >= TYPE_LIMITS.get(kind, per_type):
                     continue
                 type_count[kind] = type_count.get(kind, 0) + 1
             seen_ids.add(product["id"])

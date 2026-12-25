@@ -4,21 +4,31 @@
     <header class="site">
       <div class="container hdr">
         <NuxtLink class="logo" to="/">Sole<b>House</b></NuxtLink>
-        <nav class="main">
-          <NuxtLink to="/san-pham?gender=men">Nam</NuxtLink>
-          <NuxtLink to="/san-pham?gender=women">Nữ</NuxtLink>
-          <NuxtLink to="/san-pham?gender=kids">Trẻ em</NuxtLink>
-          <NuxtLink to="/san-pham">Thương hiệu</NuxtLink>
-          <NuxtLink to="/khuyen-mai">Sale 🔥</NuxtLink>
-        </nav>
         <form class="search" @submit.prevent="doSearch"><input v-model="q" placeholder="Tìm giày, quần áo, phụ kiện..." /></form>
         <div class="icons">
           <NuxtLink v-if="auth.loggedIn" to="/tai-khoan">{{ auth.user?.full_name.split(' ').pop() }}</NuxtLink>
-          <NuxtLink v-else to="/dang-nhap">Đăng nhập</NuxtLink>
+          <NuxtLink v-else :to="loginLink">Đăng nhập</NuxtLink>
           <NuxtLink to="/tai-khoan/yeu-thich">♡</NuxtLink>
           <NuxtLink to="/gio-hang">Giỏ hàng<span v-if="cart.count" class="badge">{{ cart.count }}</span></NuxtLink>
         </div>
       </div>
+      <nav class="main">
+        <div class="container">
+          <NuxtLink to="/san-pham?gender=men">Nam</NuxtLink>
+          <NuxtLink to="/san-pham?gender=women">Nữ</NuxtLink>
+          <NuxtLink to="/san-pham?gender=kids">Trẻ em</NuxtLink>
+          <div v-for="m in menus" :key="m.label" class="drop">
+            <NuxtLink :to="m.to">{{ m.label }} ▾</NuxtLink>
+            <div class="mega" @click="blur">
+              <div v-for="col in m.columns" :key="col.title">
+                <h4>{{ col.title }}</h4>
+                <NuxtLink v-for="l in col.links" :key="l[0]" :to="l[1]">{{ l[0] }}</NuxtLink>
+              </div>
+            </div>
+          </div>
+          <NuxtLink to="/khuyen-mai">Sale 🔥</NuxtLink>
+        </div>
+      </nav>
     </header>
     <slot />
     <footer class="site">
@@ -44,7 +54,11 @@ const cart = useCartStore()
 const { $api } = useNuxtApp()
 const q = ref('')
 const route = useRoute()
+// nhớ trang đang xem để đăng nhập xong quay lại đúng chỗ
+const loginLink = computed(() => (['/dang-nhap', '/dang-ky'].includes(route.path) ? { path: '/dang-nhap', query: route.query } : { path: '/dang-nhap', query: { redirect: route.fullPath } }))
 watch(() => route.query.q, (v) => { if (route.path === '/tim-kiem') q.value = String(v ?? '') }, { immediate: true })
 const { data: info } = await useAsyncData('store-info', async () => (await $api('/store-info')).data, { default: () => null })
+// bỏ focus sau khi chọn để menu đóng lại
+const blur = () => (document.activeElement as HTMLElement | null)?.blur()
 const doSearch = () => q.value.trim() && navigateTo({ path: '/tim-kiem', query: { q: q.value.trim() } })
 </script>
