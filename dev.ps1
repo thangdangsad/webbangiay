@@ -61,7 +61,11 @@ if (($localHosts -contains $RedisHost) -and -not $LocalRedis) { Info "Redis đã
 # 3. Hạ tầng Docker (chỉ cho phần MySQL/Redis local chưa chạy)
 $services = @(); if ($LocalDb) { $services += 'mysql' }; if ($LocalRedis) { $services += 'redis' }
 if ($services.Count -gt 0) {
-  Need docker
+  if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    if ($LocalDb) { Write-Host "✘ MySQL chưa chạy ở 127.0.0.1:$DbPort (theo api/.env). Hãy bật service MySQL (services.msc) hoặc sửa DB_PORT, hoặc cài Docker để script tự chạy MySQL." -ForegroundColor Red }
+    if ($LocalRedis) { Write-Host "✘ Redis chưa chạy ở 127.0.0.1:$RedisPort (theo api/.env). Hãy bật Memurai (Start-Service Memurai) hoặc cài Docker." -ForegroundColor Red }
+    exit 1
+  }
   cmd /c "docker info >nul 2>&1"; if ($LASTEXITCODE -ne 0) { Fail 'Docker chưa chạy — hãy mở Docker Desktop rồi chạy lại.' }
   if ($ResetDb -and $LocalDb) {
     Info 'Reset MySQL: xóa volume dữ liệu...'
