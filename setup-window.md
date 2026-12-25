@@ -1,244 +1,198 @@
-# Cài đặt môi trường dev trên Windows
+# Chạy SoleHouse trên Windows 10/11
 
-Hướng dẫn cài các công cụ để chạy SoleHouse (API Laravel + Storefront Nuxt + Admin Vue) trên Windows 10/11.
+Làm lần lượt từ **Bước 1 đến Bước 6**. Cách này dùng **WSL2** (Linux chạy bên trong Windows) và chỉ cần một lệnh `./dev.sh`.
 
-> **Khuyến nghị: dùng WSL2 (Ubuntu).** Script `dev.sh` là bash, dùng `setsid`, `/dev/tcp`… nên chạy chuẩn trong WSL2; **không hỗ trợ Git Bash** (thiếu `setsid`, và Git Bash tự đổi đường dẫn `/app` khi gọi Docker). Nếu không muốn dùng WSL, xem [Phần 8 – chạy thủ công bằng PowerShell](#8-không-dùng-wsl-chạy-thủ-công-bằng-powershell).
+Không muốn dùng WSL? Xem [Phụ lục: chạy bằng PowerShell](#phụ-lục-chạy-bằng-powershell-không-dùng-wsl).
 
-## Tổng quan cần cài
+**Yêu cầu máy:** Windows 10 22H2 trở lên hoặc Windows 11, RAM từ 8 GB (nên 16 GB), trống khoảng 15 GB, đã bật Virtualization (VT-x / SVM) trong BIOS.
 
-| Công cụ | Dùng để | Bắt buộc |
-|---|---|---|
-| WSL2 + Ubuntu | môi trường chạy `dev.sh` | Có (cách khuyến nghị) |
-| Docker Desktop | MySQL, Redis (và PHP nếu máy không có PHP) | Có |
-| Git | clone / commit code | Có |
-| Node.js 22 qua **nvm** | chạy Storefront (Nuxt) và Admin (Vite) | Có |
-| PHP 8.3+ & Composer | chạy API | **Không** – `dev.sh` tự build image PHP bằng Docker |
-| Python 3 + Pillow | chỉ để chạy `data-migration/build.py` | Không |
-| VS Code (+ extension WSL) | soạn code | Nên có |
+Mỗi khối lệnh có ghi rõ gõ ở đâu:
 
-Yêu cầu máy: Windows 10 22H2 trở lên hoặc Windows 11, RAM ≥ 8 GB (khuyến nghị 16 GB), ~15 GB trống, bật **Virtualization (VT-x/SVM)** trong BIOS.
+- 🟦 **PowerShell**: cửa sổ PowerShell của Windows.
+- 🟧 **Ubuntu**: cửa sổ "Ubuntu" mở từ Start Menu.
 
 ---
 
-## 1. Cài WSL2 + Ubuntu
+## Bước 1. Cài WSL2 và Ubuntu
 
-Mở **PowerShell (Run as administrator)**:
+🟦 **PowerShell** (chuột phải → *Run as administrator*):
 
 ```powershell
 wsl --install -d Ubuntu-24.04
 ```
 
-Khởi động lại máy khi được yêu cầu, mở "Ubuntu" từ Start Menu và tạo user/password Linux. Kiểm tra:
+Khởi động lại máy. Mở **Ubuntu** từ Start Menu, đặt tên đăng nhập và mật khẩu (khi gõ mật khẩu màn hình không hiện gì, đó là bình thường).
+
+Kiểm tra, 🟦 **PowerShell**:
 
 ```powershell
-wsl -l -v          # Ubuntu-24.04 ... VERSION 2
+wsl -l -v
 ```
 
-Nếu đang là VERSION 1: `wsl --set-version Ubuntu-24.04 2`.
+✅ Dòng `Ubuntu-24.04` có cột VERSION là `2`. Nếu là `1`, chạy `wsl --set-version Ubuntu-24.04 2`.
 
-Cập nhật gói trong Ubuntu:
+## Bước 2. Cài Docker Desktop
+
+1. Tải và cài từ https://www.docker.com/products/docker-desktop/, chọn **Use WSL 2**.
+2. Mở Docker Desktop → **Settings → Resources → WSL Integration** → bật cho **Ubuntu-24.04** → **Apply & restart**.
+
+Kiểm tra, 🟧 **Ubuntu**:
 
 ```bash
-sudo apt update && sudo apt -y upgrade
-sudo apt -y install git curl unzip build-essential
-```
-
-### (Tùy chọn) giới hạn RAM cho WSL
-Tạo `C:\Users\<tên bạn>\.wslconfig`:
-
-```ini
-[wsl2]
-memory=6GB
-processors=4
-```
-Rồi `wsl --shutdown` để áp dụng.
-
-## 2. Cài Docker Desktop
-
-1. Tải: https://www.docker.com/products/docker-desktop/ (hoặc `winget install -e --id Docker.DockerDesktop`).
-2. Cài đặt, chọn **Use WSL 2 instead of Hyper-V**. Khởi động lại nếu được yêu cầu.
-3. Mở Docker Desktop → **Settings → Resources → WSL Integration** → bật *Enable integration with my default WSL distro* và bật cho **Ubuntu-24.04** → *Apply & restart*.
-4. Kiểm tra **trong Ubuntu (WSL)**:
-
-```bash
-docker version
-docker compose version
 docker run --rm hello-world
 ```
 
-> Docker Desktop phải **đang chạy** (biểu tượng cá voi ở khay hệ thống) mỗi khi dùng `dev.sh`. Cá nhân/doanh nghiệp nhỏ dùng miễn phí; doanh nghiệp lớn cần xem giấy phép của Docker.
+✅ Thấy dòng `Hello from Docker!`.
 
-## 3. Cài Git
+> Docker Desktop phải **đang chạy** (có biểu tượng cá voi ở góc phải thanh taskbar) mỗi khi chạy dự án.
 
-Trong **Ubuntu (WSL)** đã cài ở bước 1. Cấu hình:
+## Bước 3. Cài Git, Python và Node.js
+
+🟧 **Ubuntu**, chạy từng khối:
 
 ```bash
-git config --global user.name  "Tên của bạn"
-git config --global user.email "ban@example.com"
-git config --global core.autocrlf input      # luôn lưu LF, tránh lỗi script
+sudo apt update
+sudo apt -y install git curl unzip python3 python3-pil
 ```
-
-(Nếu còn dùng Git trên Windows: `winget install -e --id Git.Git`, chọn *Checkout as-is, commit Unix-style line endings*.)
-
-## 4. Cài Node.js bằng nvm
-
-### Cách A – trong WSL (khuyến nghị, đi cùng `dev.sh`)
 
 ```bash
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash
-# đóng và mở lại terminal Ubuntu, rồi:
+```
+
+**Đóng cửa sổ Ubuntu rồi mở lại**, sau đó:
+
+```bash
 nvm install 22
-nvm use 22
 nvm alias default 22
-node -v && npm -v          # v22.x và 10.x
 ```
 
-> Đừng dùng Node cài trên Windows từ trong WSL (đường dẫn `/mnt/c/...` sẽ chậm và dễ lỗi). Nếu `which node` trả về đường dẫn bắt đầu bằng `/mnt/c`, hãy cài nvm trong WSL như trên.
+Kiểm tra:
 
-### Cách B – nvm-windows (nếu chạy Node trực tiếp trên Windows)
-
-```powershell
-winget install -e --id CoreyButler.NVMforWindows
-# mở PowerShell mới:
-nvm install 22
-nvm use 22
+```bash
 node -v
+python3 -c "import PIL; print('Pillow OK')"
 ```
 
-## 5. PHP & Composer (không bắt buộc)
+✅ `node -v` ra `v22...`, lệnh thứ hai ra `Pillow OK`.
 
-`dev.sh` tự dùng PHP trong Docker: lần chạy đầu nó build image `shoe-php-dev` từ `deploy/Dockerfile.dev` (PHP 8.3 + các extension gd/pdo_mysql/…, Composer), mất khoảng 1–2 phút, các lần sau dùng lại.
+Bạn **không cần** cài PHP, Composer hay MySQL. `dev.sh` chạy chúng bằng Docker.
 
-Nếu muốn cài PHP thật trong WSL (nhanh hơn một chút):
+## Bước 4. Tải code
 
-```bash
-sudo apt -y install software-properties-common
-sudo add-apt-repository -y ppa:ondrej/php && sudo apt update
-sudo apt -y install php8.3-cli php8.3-mbstring php8.3-xml php8.3-curl php8.3-zip php8.3-mysql php8.3-gd php8.3-bcmath php8.3-intl
-curl -sS https://getcomposer.org/installer | php && sudo mv composer.phar /usr/local/bin/composer
-php -v && composer -V
-```
-Khi có `php` và `composer` trong PATH, `dev.sh` tự chuyển sang dùng bản cài sẵn.
-
-## 6. Python + Pillow (chỉ khi nhập dữ liệu crawl)
-
-```bash
-sudo apt -y install python3 python3-pip python3-venv
-python3 -m venv ~/.venvs/shoe && source ~/.venvs/shoe/bin/activate
-pip install pillow
-```
-Xem `data-migration/README.md` để chạy `build.py`.
-
-## 7. Lấy code và chạy
-
-**Clone vào ổ đĩa của Linux (`~/`), KHÔNG clone vào `/mnt/c/...`** – truy cập file qua `/mnt/c` chậm hơn nhiều lần (npm install, MySQL, Nuxt) và dễ lỗi quyền file.
+🟧 **Ubuntu**:
 
 ```bash
 cd ~
-git clone <url-repo-của-bạn> webbangiay
+git clone https://github.com/thangdangsad/webbangiay.git
 cd webbangiay
-chmod +x dev.sh
+```
+
+> Phải clone vào thư mục của Ubuntu (`~`). **Không** clone vào `C:\` hay `/mnt/c/...`, vì sẽ rất chậm và MySQL dễ lỗi quyền.
+
+## Bước 5. Chạy
+
+Bật Docker Desktop trước, rồi 🟧 **Ubuntu**:
+
+```bash
+cd ~/webbangiay
 ./dev.sh
 ```
 
-Lần đầu mất vài phút (build image PHP, `composer install`, `npm install`, migrate + seed). Khi thấy khung địa chỉ:
+Lần đầu lâu hơn (có thể trên 10 phút, tùy mạng và máy) vì phải tải image, cài thư viện, tạo ảnh và nhập sản phẩm. Các lần sau nhanh hơn nhiều.
 
-| | Địa chỉ |
+✅ Xong khi thấy khung địa chỉ hiện ra. Để nguyên cửa sổ này, mở trình duyệt **trên Windows**:
+
+| Trang | Địa chỉ | Tài khoản |
+|---|---|---|
+| Cửa hàng | http://localhost:3000 | `khach@solehouse.vn` / `Khach@123` |
+| Quản trị | http://localhost:5173 | `admin@solehouse.vn` / `Admin@123` |
+
+Luôn dùng `localhost`, không dùng `127.0.0.1` (sẽ không giữ được đăng nhập).
+
+## Bước 6. Dùng hằng ngày
+
+Tất cả gõ trong 🟧 **Ubuntu**, tại thư mục `~/webbangiay`:
+
+| Muốn làm gì | Lệnh |
 |---|---|
-| Storefront | http://localhost:3000 |
-| Admin | http://localhost:5173 — `admin@solehouse.vn` / `Admin@123` |
-| API | http://localhost:8000/api/v1 |
+| Chạy dự án | `./dev.sh` |
+| Dừng | **Ctrl + C** |
+| Tắt luôn MySQL và Redis | `./dev.sh --stop` |
+| Lấy code mới | `git pull` rồi `./dev.sh` |
+| Xóa sạch database, nạp lại từ đầu | `./dev.sh --fresh` |
+| Sửa code bằng VS Code | cài extension **WSL**, rồi gõ `code .` |
 
-Mở trực tiếp các địa chỉ này bằng trình duyệt **trên Windows** (WSL2 tự chuyển tiếp `localhost`). Luôn dùng `localhost`, đừng dùng `127.0.0.1` (cookie đăng nhập sẽ không gửi được).
+> **Sau `git pull` mà không thấy sản phẩm mới:** `dev.sh` không nhập lại khi database đã có sản phẩm. Chạy `./dev.sh --fresh`. Lệnh này **xóa hết đơn hàng và tài khoản** đang có trên máy bạn.
 
-Dừng: **Ctrl+C**. Tắt luôn MySQL/Redis: `./dev.sh --stop`. Reset dữ liệu: `./dev.sh --fresh` (migrate + seed lại); `./dev.sh --reset-db` (xóa cả dữ liệu MySQL, dùng khi lỗi *Access denied*).
+---
 
-Soạn code bằng VS Code: cài extension **WSL**, rồi trong Ubuntu gõ `code .` tại thư mục dự án.
+## Lỗi thường gặp
 
-## 8. Không dùng WSL: chạy thủ công bằng PowerShell
+| Thông báo / hiện tượng | Cách xử lý |
+|---|---|
+| `Cannot connect to the Docker daemon` hoặc `docker: command not found` | Mở Docker Desktop, đợi chạy xong. Xem lại phần *WSL Integration* ở Bước 2. |
+| `Thiếu 'node'` | Đóng rồi mở lại Ubuntu. Nếu vẫn lỗi, làm lại phần nvm ở Bước 3. |
+| `Thiếu Pillow` | `sudo apt -y install python3-pil`, rồi chạy lại `./dev.sh`. |
+| `Cổng 8000 đang bị chiếm` (hoặc 3000, 5173) | Tắt cửa sổ đang chạy dự án cũ. Tìm tiến trình: `ss -ltnp \| grep 8000`. |
+| `Access denied for user 'shoe'` | `./dev.sh --reset-db` (**xóa toàn bộ database**). |
+| `bad interpreter: ^M` | `sed -i 's/\r$//' dev.sh` |
+| `./dev.sh: Permission denied` | `chmod +x dev.sh` |
+| Cửa hàng không có sản phẩm hoặc ảnh | Xem `.logs/build-data.log` và `.logs/import-products.log`. |
+| `API chưa lên sau 90s` (hoặc Storefront, Admin) | Xem file tương ứng trong `.logs/` (`api.log`, `storefront.log`, `admin.log`). |
+| Build image PHP lỗi mạng | Chạy lại `./dev.sh`; xem `.logs/docker-build.log`. |
+| Máy chậm, WSL ngốn RAM | Tạo file `C:\Users\<tên bạn>\.wslconfig` với hai dòng `[wsl2]` và `memory=6GB`, rồi chạy `wsl --shutdown`. |
 
-Cần: Docker Desktop, Git for Windows, nvm-windows (Node 22), và **PHP 8.3 + Composer** cài trên Windows (dễ nhất là [Laragon Full](https://laragon.org/download/): có sẵn PHP + Composer; **không** bật MySQL của Laragon vì MySQL thật chạy bằng Docker). Trong `php.ini` của Laragon bật các extension: `gd`, `pdo_mysql`, `mbstring`, `intl`, `zip`, `fileinfo`, `bcmath`.
+---
 
-Mở 4 cửa sổ PowerShell:
+## Phụ lục: chạy bằng PowerShell (không dùng WSL)
+
+Cách này nhiều bước hơn và `dev.sh` không chạy được. Chỉ dùng khi không cài được WSL.
+
+**Cài trước:**
+
+- Docker Desktop và Git for Windows.
+- Node.js 22.
+- PHP 8.3 và Composer (dễ nhất là [Laragon](https://laragon.org/download/)). Trong `php.ini` bật `gd`, `pdo_mysql`, `mbstring`, `intl`, `zip`, `fileinfo`, `bcmath`. **Không** bật MySQL của Laragon.
+- Python 3, sau đó `py -m pip install pillow`.
+
+**Chuẩn bị (chỉ làm một lần)**, 🟦 **PowerShell**:
 
 ```powershell
-# Cửa sổ 1 – hạ tầng + API
-cd C:\dev\webbangiay\api
+cd C:\dev
+git clone https://github.com/thangdangsad/webbangiay.git
+cd webbangiay\api
+copy .env.example .env
 docker compose up -d mysql redis
-composer install
-copy .env.example .env        # nếu chưa có .env
+# PHP trên Windows không có pcntl/posix nên phải bỏ qua khi cài
+composer install --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
 php artisan key:generate
 php artisan storage:link
 php artisan migrate --seed
-php artisan serve --port=8000
-
-# Cửa sổ 2 – hàng đợi email + lịch
-cd C:\dev\webbangiay\api ; php artisan queue:work
-# (thêm một cửa sổ nữa) php artisan schedule:work
-
-# Cửa sổ 3 – Storefront
-cd C:\dev\webbangiay\storefront ; npm install ; npm run dev
-
-# Cửa sổ 4 – Admin
-cd C:\dev\webbangiay\admin-panel ; npm install ; npm run dev
 ```
 
-Clone vào đường dẫn ngắn như `C:\dev\` (tránh giới hạn 260 ký tự của Windows khi `npm install`). Nếu `git clone` làm file `.sh` bị CRLF thì repo đã có `.gitattributes` ép LF; có thể chạy `git add --renormalize .`.
-
-## 9. Kiểm tra nhanh sau khi cài
-
-```bash
-docker run --rm hello-world        # Docker chạy được
-docker compose version             # v2.x
-node -v                            # v22.x
-git --version
-curl -s localhost:8000/up          # sau khi ./dev.sh: API trả 200
-```
-
-## 10. Lỗi thường gặp
-
-| Triệu chứng | Cách xử lý |
-|---|---|
-| `bash: ./dev.sh: /bin/bash^M: bad interpreter` | File bị CRLF. Chạy `sed -i 's/\r$//' dev.sh` (hoặc `dos2unix dev.sh`), và đặt `git config --global core.autocrlf input`. |
-| `Cannot connect to the Docker daemon` / `docker: command not found` trong WSL | Mở Docker Desktop và đợi nó chạy xong; kiểm tra bước bật *WSL Integration* cho Ubuntu (Phần 2). |
-| `Cổng 8000/3000/5173 đang bị chiếm` | Tìm tiến trình: PowerShell `netstat -ano \| findstr :8000` rồi `taskkill /PID <pid> /F`; hoặc trong WSL `ss -ltnp \| grep 8000`. Tắt dev server cũ. |
-| `SQLSTATE[HY000] [1045] Access denied for user 'shoe'@'172.20.0.1'` | MySQL chỉ đọc user/mật khẩu ở **lần khởi tạo đầu tiên**. Volume `shoe-mysql` cũ (hoặc thư mục `api/data_mysql` của bản trước) (tạo với thông tin khác, hoặc khởi tạo dở do lỗi quyền) khiến `api/.env` không còn khớp. Chạy `./dev.sh --reset-db` (xóa dữ liệu MySQL rồi tạo lại theo `.env`). Chạy thủ công: `cd api`, `docker compose down -v`, `docker compose up -d mysql redis`. Kiểm tra: `docker compose exec mysql mysql -uroot -ppassword -e "SELECT user,host FROM mysql.user"`. |
-| MySQL không lên, báo cổng bận | MySQL của Docker chạy ở cổng **3309** trên máy host (container bên trong vẫn là 3306). Nếu 3309 cũng bị chiếm, đặt cổng khác ở `FORWARD_DB_PORT` **và** `DB_PORT` trong `api/.env`. Tương tự Redis: `FORWARD_REDIS_PORT` + `REDIS_PORT`. |
-| `npm install` rất chậm hoặc lỗi quyền | Dự án đang nằm trong `/mnt/c/...`. Chuyển vào `~/` của WSL. |
-| `EACCES` khi `npm install -g` | Dùng nvm (Phần 4) thay vì cài Node bằng `apt`. |
-| Build image PHP lỗi mạng | Chạy lại `./dev.sh`; xem `.logs/docker-build.log`. Có proxy công ty thì cấu hình proxy trong Docker Desktop → Settings → Resources → Proxies. |
-| Đăng nhập xong bị văng ra / không giữ phiên | Đang truy cập bằng `127.0.0.1` hoặc IP. Dùng `http://localhost:3000` và `http://localhost:5173`. |
-| Ảnh sản phẩm không hiện | Chạy `php artisan storage:link` (trong `api/`); với dữ liệu crawl, chạy `data-migration/build.py` để sinh ảnh. |
-| WSL ngốn RAM | Đặt giới hạn trong `.wslconfig` (Phần 1), `wsl --shutdown`. |
-| Đồng hồ lệch sau khi máy ngủ → JWT báo hết hạn | `wsl --shutdown` rồi mở lại WSL (đồng bộ lại giờ). |
-
-
-### Vẫn lỗi `Access denied for user 'shoe'` sau khi reset — chẩn đoán từng bước
-
-Chạy lần lượt trong PowerShell/WSL, thư mục `api/`:
+**Tạo ảnh và nhập sản phẩm (một lần):**
 
 ```powershell
-docker compose ps                                   # (1) mysql phải "Up (healthy)", cột PORTS có 0.0.0.0:3309->3306
-docker compose logs mysql --tail 40                 # (2) tìm dòng lỗi khi khởi tạo (permission, chown, "Access denied")
-netstat -ano | findstr :3309                        # (3) có tiến trình KHÁC cùng nghe cổng 3309 không (MySQL của Laragon/XAMPP, container cũ)
-docker ps -a --format "table {{.Names}}\t{{.Ports}}" # (4) có container MySQL cũ (vd của bản Sail) đang giữ cổng 3309 không
-docker compose exec mysql mysql -ushoe -ppassword shoe -e "select 1"   # (5) đăng nhập NGAY TRONG container
+cd C:\dev\webbangiay
+py data-migration\build.py --src Scraping\data
+cd api
+docker compose cp ..\data-migration\import_products.sql mysql:/tmp/products.sql
+docker compose exec mysql mysql -uroot -ppassword --default-character-set=utf8mb4 shoe -e "source /tmp/products.sql"
+php artisan cache:clear
 ```
 
-| Kết quả | Nguyên nhân | Cách sửa |
-|---|---|---|
-| (5) **chạy được** | Laravel đang nối nhầm tới MySQL khác trên cổng 3309 (container cũ, MySQL khác) | Tắt MySQL đó (`docker rm -f <container cũ>`, hoặc tắt MySQL trong Laragon/XAMPP). Hoặc đổi cổng: trong `api/.env` đặt `FORWARD_DB_PORT` và `DB_PORT` sang số khác, rồi `docker compose up -d mysql`. |
-| (5) **lỗi** và `.env` có ký tự xuống dòng kiểu Windows | `api/.env` bị CRLF nên mật khẩu thành `password\r` | Mở `api/.env` trong VS Code, góc phải dưới đổi `CRLF` → `LF`, lưu; reset DB lại (`docker compose down -v`, `docker compose up -d mysql redis`). |
-| (5) **lỗi**, log (2) báo lỗi quyền/`chown`/`Can't create` | Thư mục dự án nằm trên ổ NTFS (`C:\...`) không hợp với bind-mount của MySQL | Chuyển dự án vào WSL (`~/webbangiay`) rồi chạy `./dev.sh --reset-db`. |
-| (5) **lỗi** khác | `DB_USERNAME`/`DB_PASSWORD` trong `.env` khác lúc tạo DB | Reset DB như trên sau khi sửa `.env`. |
+**Chạy (mỗi lần dùng)**, mở 4 cửa sổ PowerShell:
 
-Nhớ sau khi sửa `.env` chạy `php artisan config:clear` (nếu từng chạy `config:cache`).
+```powershell
+# Cửa sổ 1: API
+cd C:\dev\webbangiay\api; docker compose up -d mysql redis; php artisan serve --port=8000
 
-## 11. Gỡ cài đặt / dọn dẹp
+# Cửa sổ 2: hàng đợi (gửi email)
+cd C:\dev\webbangiay\api; php artisan queue:work
 
-```bash
-./dev.sh --stop                                  # dừng MySQL + Redis
-cd api && docker compose down -v                 # xóa luôn volume Redis (gồm cả volume MySQL `shoe-mysql`)
-docker image rm shoe-php-dev                     # xóa image PHP dev
-docker system prune                              # dọn image/container thừa
+# Cửa sổ 3: cửa hàng
+cd C:\dev\webbangiay\storefront; npm install; npm run dev
+
+# Cửa sổ 4: quản trị
+cd C:\dev\webbangiay\admin-panel; npm install; npm run dev
 ```
