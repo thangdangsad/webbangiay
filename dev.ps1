@@ -26,6 +26,11 @@ if (-not $env:PHPRC) {
   if (-not $env:PHPRC) { $env:PHPRC = [Environment]::GetEnvironmentVariable('PHPRC', 'Machine') }
   if (-not $env:PHPRC -and (Test-Path 'C:\php\php.ini')) { $env:PHPRC = 'C:\php' }
 }
+# php.ini của PHPRC chỉ khớp với php.exe cùng thư mục (DLL extension theo đúng phiên bản).
+# Máy có nhiều bản PHP (winget, XAMPP, Laragon...) → ưu tiên php.exe nằm cạnh php.ini đó, tránh lỗi "Unable to initialize module".
+foreach ($d in @($env:PHPRC, 'C:\php')) {
+  if ($d -and (Test-Path (Join-Path $d 'php.exe'))) { $env:Path = "$($d.TrimEnd('\'));$env:Path"; break }
+}
 
 function Ok($m)   { Write-Host "✔ $m" -ForegroundColor Green }
 function Info($m) { Write-Host "➜ $m" -ForegroundColor Cyan }
@@ -39,6 +44,10 @@ function Invoke-Logged($cmd, $dir, $log, [switch]$Append) {
   Push-Location $dir
   try { cmd /c "$cmd $redir `"$log`" 2>&1"; return ($LASTEXITCODE -eq 0) } finally { Pop-Location }
 }
+function Show-LogTail($name, $n = 8) {
+  $f = Join-Path $Logs "$name.log"
+  if (Test-Path $f) { Get-Content $f -Tail $n -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    │ $($_ -replace '\x1b\[[0-9;]*m', '')" -ForegroundColor DarkGray } }
+}
 function PortBusy($p) {
   $c = New-Object System.Net.Sockets.TcpClient
   try { $c.Connect('127.0.0.1', $p); return $true } catch { return $false } finally { $c.Dispose() }
@@ -47,11 +56,23 @@ function PortBusy($p) {
 # 1. Công cụ + extension PHP
 Need php; Need composer
 if (-not $ImportData) { Need node; Need npm }
-$phpMods = (php -m 2>$null) | ForEach-Object { $_.Trim().ToLower() }
+# Lệnh ngoài in ra stderr (vd. PHP Warning) sẽ làm PowerShell 5.1 dừng script khi ErrorActionPreference=Stop → gọi qua cmd
+function Get-NativeOutput($cmd) { @(cmd /c "$cmd 2>nul") }
+$phpExe = (Get-Command php).Source
+$phpDir = Split-Path $phpExe
+# PHP in cảnh báo khởi động ra cả stdout lẫn stderr → chỉ lấy dòng kết quả cuối
+$phpVer = Get-NativeOutput 'php -r "echo PHP_EOL, PHP_VERSION;"' | Select-Object -Last 1
+Info "PHP $phpVer — $phpExe"
+# Cảnh báo lúc khởi động PHP (extension hỏng / không khớp phiên bản) → hiện ra để biết mà sửa
+$phpWarn = @(cmd /c 'php -m 2>&1') | Where-Object { $_ -match '^\s*(PHP )?(Warning|Fatal)|Unable to|blocked' } | ForEach-Object { ($_ -replace '^\s*PHP\s+', '' -replace '\s+', ' ').Trim() } | Select-Object -Unique
+if ($phpWarn) {
+  $phpWarn | ForEach-Object { Warn $_.Trim() }
+  Warn "PHP báo lỗi extension ở trên. Thường do php.ini ($env:PHPRC) thuộc bản PHP khác với $phpExe, hoặc DLL bị Windows chặn (chạy: Get-ChildItem $phpDir -Recurse | Unblock-File)."
+}
+$phpMods = Get-NativeOutput 'php -m' | ForEach-Object { $_.Trim().ToLower() }
 $missing = @('openssl', 'curl', 'mbstring', 'fileinfo', 'pdo_mysql', 'gd', 'intl', 'zip') | Where-Object { $phpMods -notcontains $_ }
 if ($missing) {
-  $ini = (php -r 'echo php_ini_loaded_file();' 2>$null) -join ''
-  $phpDir = Split-Path (Get-Command php).Source
+  $ini = Get-NativeOutput 'php -r "echo PHP_EOL, php_ini_loaded_file();"' | Select-Object -Last 1
   if (-not $ini) { Fail "PHP thiếu extension: $($missing -join ', '). PHP không nạp php.ini nào — tạo $phpDir\php.ini hoặc đặt biến môi trường PHPRC=$phpDir" }
   Fail "PHP thiếu extension: $($missing -join ', '). Bật 'extension=...' và đặt extension_dir tuyệt đối trong $ini"
 }
@@ -153,7 +174,7 @@ if ($Fresh) {
     Fail 'migrate lỗi, xem .logs\migrate.log'
   }
   Push-Location $Api
-  $roles = (php artisan tinker --execute='echo \App\Modules\User\Models\Role::count();' 2>$null) -join '' -replace '[^0-9]', ''
+  $roles = (Get-NativeOutput 'php artisan tinker --execute="echo \App\Modules\User\Models\Role::count();"') -join '' -replace '[^0-9]', ''
   Pop-Location
   if (-not $roles -or [int]$roles -eq 0) {
     Info 'DB trống → seed dữ liệu mẫu...'
@@ -201,12 +222,14 @@ try {
 
   # 8. Chờ sẵn sàng — một dòng trạng thái cập nhật mỗi giây (thời gian, dịch vụ đã lên, dòng log mới nhất)
   $targets = @(
-    [pscustomobject]@{ Name = 'API';        Url = 'http://localhost:8000/up'; Log = 'api';        Up = $false }
+    # 127.0.0.1 thay vì localhost: Windows có thể phân giải localhost → ::1 (IPv6) trong khi API chỉ nghe IPv4
+    [pscustomobject]@{ Name = 'API';        Url = 'http://127.0.0.1:8000/up'; Log = 'api';        Up = $false }
     [pscustomobject]@{ Name = 'Storefront'; Url = 'http://localhost:3000/';   Log = 'storefront'; Up = $false }
     [pscustomobject]@{ Name = 'Admin';      Url = 'http://localhost:5173/';   Log = 'admin';      Up = $false }
   )
   function Test-Up($url) {
-    try { Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 2 | Out-Null; return $true }
+    # php artisan serve trên Windows xử lý từng request một → đang bận render trang đầu thì /up phải chờ
+    try { Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 5 | Out-Null; return $true }
     catch { return [bool]$_.Exception.Response }
   }
   $spin = '|/-\'; $limit = 240; $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -228,7 +251,7 @@ try {
     Start-Sleep 1
   }
   Write-Host ("`r" + ' ' * $width + "`r") -NoNewline
-  foreach ($t in $targets | Where-Object { -not $_.Up }) { Write-Host "✘ $($t.Name) chưa lên sau ${limit}s — xem .logs\$($t.Log).log" -ForegroundColor Red }
+  foreach ($t in $targets | Where-Object { -not $_.Up }) { Write-Host "✘ $($t.Name) chưa lên sau ${limit}s — xem .logs\$($t.Log).log" -ForegroundColor Red; Show-LogTail $t.Log }
 
   Write-Host @"
 
@@ -242,7 +265,7 @@ try {
 "@
   while ($true) {
     Start-Sleep 2
-    foreach ($x in $procs) { if ($x.Proc.HasExited -and -not $x.Reported) { $x | Add-Member Reported $true; Write-Host "✘ '$($x.Name)' đã dừng — xem .logs\$($x.Name).log" -ForegroundColor Red } }
+    foreach ($x in $procs) { if ($x.Proc.HasExited -and -not $x.Reported) { $x | Add-Member Reported $true; Write-Host "✘ '$($x.Name)' đã dừng — xem .logs\$($x.Name).log" -ForegroundColor Red; Show-LogTail $x.Name } }
   }
 } catch {
   Write-Host "✘ $($_.Exception.Message)" -ForegroundColor Red
