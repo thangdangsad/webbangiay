@@ -66,7 +66,7 @@ nav.main .container{display:flex;align-items:center;gap:28px;height:46px}
 .sec-h a{color:var(--brand);font-weight:600;font-size:14px}
 .cats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .cat{background:var(--soft);border-radius:var(--r);padding:22px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
-.cat span{font-size:44px}
+.cat img{width:72px;height:72px;object-fit:contain;mix-blend-mode:multiply;flex-shrink:0;margin-left:12px}
 .perks{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;border:1px solid var(--line);border-radius:var(--r);padding:20px}
 .perk{font-size:13px;color:var(--muted)}.perk b{display:block;color:var(--ink);font-size:14px}
 

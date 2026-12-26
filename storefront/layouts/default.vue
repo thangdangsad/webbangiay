@@ -42,7 +42,7 @@
           <div><h4>Hỗ trợ</h4><NuxtLink to="/huong-dan-chon-size">Hướng dẫn chọn size</NuxtLink><NuxtLink to="/chinh-sach/chinh-sach-doi-tra">Chính sách đổi trả</NuxtLink><NuxtLink to="/chinh-sach/chinh-sach-van-chuyen">Vận chuyển</NuxtLink><NuxtLink to="/tra-cuu-don-hang">Tra cứu đơn hàng</NuxtLink></div>
           <div><h4>Liên hệ</h4><NuxtLink to="/lien-he">Hotline: {{ info?.phone || '1900 0000' }}</NuxtLink><NuxtLink to="/lien-he">{{ info?.email || 'support@solehouse.vn' }}</NuxtLink><NuxtLink to="/gioi-thieu">Giới thiệu</NuxtLink></div>
         </div>
-        <div class="copy">© 2026 SoleHouse. Mọi quyền được bảo lưu.</div>
+        <div class="copy">© 2026 SoleHouse — Đồ án tốt nghiệp, chỉ phục vụ mục đích học tập, phi thương mại. Hình ảnh và thương hiệu sản phẩm thuộc về chủ sở hữu tương ứng.</div>
       </div>
     </footer>
   </div>

@@ -30,6 +30,9 @@ Cài PHP 8.3 + Composer, MySQL 8, Redis (Memurai), Node.js, Python + Pillow th�
 .\dev.cmd              # chạy tất cả; Ctrl+C để dừng
 .\dev.cmd -Fresh       # xóa sạch DB rồi migrate + seed lại
 .\dev.cmd -ImportData  # sau khi crawl: backup DB → build.py → nạp sản phẩm → xóa cache
+.\dev.cmd -Demo        # chạy mượt để demo: bản build Nuxt/Vite, ảnh qua server tĩnh Node :8001, cache config Laravel
+.\dev.cmd -Stop        # dừng tiến trình còn sót của lần chạy trước (báo 'Cổng ... đang bị chiếm')
+.\dev.cmd -Restart     # dừng rồi chạy lại luôn (kết hợp được: -Restart -Demo)
 ```
 
 Làm giống `dev.sh` (tự tạo database, composer/npm install, migrate, seed, nạp sản phẩm crawl lần đầu, chạy API + queue + scheduler + 2 frontend, log ở `.logs\`), nhưng dùng MySQL/Redis đang chạy trên máy thay vì Docker.

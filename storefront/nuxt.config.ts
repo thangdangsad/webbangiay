@@ -36,6 +36,11 @@ export default defineNuxtConfig({
         { name: 'viewport', content: 'width=device-width,initial-scale=1' },
         { name: 'description', content: 'SoleHouse – đồ thể thao chính hãng, giao nhanh toàn quốc, đổi size dễ dàng.' },
       ],
+      link: [
+        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+        { rel: 'icon', href: '/favicon.ico', sizes: 'any' },
+        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      ],
     },
   },
 })

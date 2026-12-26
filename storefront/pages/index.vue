@@ -27,7 +27,7 @@
 
     <section class="sec">
       <div class="sec-h"><h2>Danh mục nổi bật</h2><NuxtLink to="/san-pham">Xem tất cả</NuxtLink></div>
-      <div class="cats"><NuxtLink v-for="(c, i) in home?.categories" :key="c.id" class="cat" :to="`/danh-muc/${c.slug}`">{{ c.name }}<span>{{ icons[i % 4] }}</span></NuxtLink></div>
+      <div class="cats"><NuxtLink v-for="c in home?.categories" :key="c.id" class="cat" :to="`/danh-muc/${c.slug}`">{{ c.name }}<img v-if="c.image" :src="c.image.sm" :alt="c.name" loading="lazy" decoding="async" /></NuxtLink></div>
     </section>
 
     <section class="sec">
@@ -94,7 +94,6 @@ onMounted(() => {
   popup.value = banner
   sessionStorage.setItem('popup-seen', String(banner.id))
 })
-const icons = ['👟', '🏃', '👞', '🩴']
 const email = ref(''); const msg = ref('')
 async function subscribe() {
   await $api('/newsletter', { method: 'POST', body: { email: email.value } })

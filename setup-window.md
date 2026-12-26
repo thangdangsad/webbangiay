@@ -228,7 +228,12 @@ REDIS_PORT=6379
 .\dev.cmd            # cài composer/npm, migrate, seed, nạp sản phẩm (lần đầu) rồi chạy cả 5 tiến trình; Ctrl+C để dừng
 .\dev.cmd -Fresh     # xóa sạch DB rồi migrate + seed lại
 .\dev.cmd -ImportData  # sau khi crawl: backup → build.py → nạp sản phẩm → xóa cache (xem crawl-data.md)
+.\dev.cmd -Demo       # demo cho mượt: build frontend (lần đầu 1–2 phút), ảnh không đi qua PHP, tắt debug
+.\dev.cmd -Stop       # dừng tiến trình còn sót của lần chạy trước
+.\dev.cmd -Restart    # dừng rồi chạy lại luôn (kết hợp được: -Restart -Demo)
 ```
+
+Chế độ thường chạy Nuxt/Vite ở dạng dev (biên dịch theo yêu cầu) và ảnh đi qua `php artisan serve`, vốn trên Windows chỉ xử lý **một request mỗi lúc**, nên trang nhiều ảnh sẽ chậm. Khi demo hãy dùng `-Demo`; sửa code xong thì chạy lại `-Demo` để build lại.
 
 Mở http://localhost:3000 (cửa hàng) và http://localhost:5173 (quản trị). MySQL và Memurai là service Windows, tự chạy khi bật máy.
 
@@ -245,4 +250,4 @@ Mở http://localhost:3000 (cửa hàng) và http://localhost:5173 (quản trị
 | `Redis chưa chạy` | `Start-Service Memurai` (PowerShell admin). |
 | `REDIS_HOST=redis là tên trong Docker` | Sửa `api\.env`: `REDIS_HOST=127.0.0.1`. |
 | `Thiếu Pillow` | `py -m pip install pillow` rồi chạy lại. |
-| `Cổng 8000/3000/5173 đang bị chiếm` | Tắt cửa sổ `dev.cmd` cũ, hoặc `Get-NetTCPConnection -LocalPort 3000` để xem tiến trình. |
+| `Cổng 8000/3000/5173 đang bị chiếm` | `.\dev.cmd -Stop` (dừng tiến trình còn sót của lần trước) hoặc `.\dev.cmd -Restart`. |

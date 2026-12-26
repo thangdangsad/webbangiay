@@ -6,6 +6,7 @@ use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Color;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductImage;
 use App\Modules\Catalog\Models\Size;
 use App\Modules\Catalog\Services\PricingService;
 use App\Modules\Catalog\Services\ProductPresenter;
@@ -40,13 +41,34 @@ class StoreCatalogController
 
             return ['data' => [
                 'banners' => $banners,
-                'categories' => Category::whereNull('parent_id')->where('is_active', true)->orderBy('sort_order')->get(['id', 'name', 'slug']),
+                'categories' => $this->featuredCategories(),
                 'new_arrivals' => $inStock(Product::query())->with($rel)->orderByDesc('created_at')->limit(8)->get()->map(fn ($p) => $this->presenter->card($p)),
                 'best_sellers' => $inStock(Product::query())->with($rel)->orderByDesc('sold_count')->limit(8)->get()->map(fn ($p) => $this->presenter->card($p)),
                 'brands' => Brand::where('is_active', true)->orderBy('name')->get(['id', 'name', 'slug', 'logo_path'])->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'slug' => $b->slug, 'logo' => storage_url($b->logo_path)]),
                 'flash_sale' => $flash ? ['name' => $flash['name'], 'ends_at' => $flash['ends_at'], 'type' => $flash['type'], 'value' => $flash['value']] : null,
             ]];
         });
+    }
+
+    /**
+     * Danh mục gốc kèm ảnh minh họa lấy từ sản phẩm thật (bán chạy nhất trong danh mục hoặc danh mục con).
+     *
+     * @return array<int, array{id: int, name: string, slug: string, image: array{url: ?string, md: ?string, sm: ?string}|null}>
+     */
+    private function featuredCategories(): array
+    {
+        return Category::whereNull('parent_id')->where('is_active', true)->orderBy('sort_order')
+            ->with('children:id,parent_id')->get(['id', 'name', 'slug'])
+            ->map(function (Category $category) {
+                $categoryIds = $category->children->pluck('id')->push($category->id);
+                $image = ProductImage::query()
+                    ->join('products', 'products.id', '=', 'product_images.product_id')
+                    ->where('products.status', 'active')->whereIn('products.category_id', $categoryIds)
+                    ->orderByDesc('products.sold_count')->orderByDesc('product_images.is_primary')->orderBy('product_images.sort_order')
+                    ->select('product_images.*')->first();
+
+                return ['id' => $category->id, 'name' => $category->name, 'slug' => $category->slug, 'image' => $image?->urls()];
+            })->all();
     }
 
     public function categories()

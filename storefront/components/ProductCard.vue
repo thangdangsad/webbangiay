@@ -5,9 +5,10 @@
     <span v-else-if="p.labels.includes('new')" class="tagl new">Mới</span>
     <button class="fav" :class="{ on: wl.has(p.id) }" type="button" :aria-label="'Yêu thích'" @click.prevent.stop="wl.toggle(p.id)">{{ wl.has(p.id) ? '♥' : '♡' }}</button>
     <div class="img" :style="{ background: tint }">
-      <img v-if="p.image" :src="p.image.md" :alt="p.name" loading="lazy" />
+      <!-- srcset: thẻ chỉ rộng ~280px → trình duyệt lấy ảnh 300px (nhẹ ~4 lần), màn hình nét cao mới lấy 800px -->
+      <img v-if="p.image" :src="p.image.md" :srcset="`${p.image.sm} 300w, ${p.image.md} 800w`" sizes="(max-width: 700px) 50vw, 300px" :alt="p.name" loading="lazy" decoding="async" />
       <span v-else class="noimg">Chưa có ảnh</span>
-      <img v-if="p.hover_image" class="h2" :src="p.hover_image.md" :alt="p.name" loading="lazy" />
+      <img v-if="p.hover_image" class="h2" :src="p.hover_image.md" :srcset="`${p.hover_image.sm} 300w, ${p.hover_image.md} 800w`" sizes="(max-width: 700px) 50vw, 300px" :alt="p.name" loading="lazy" decoding="async" />
     </div>
     <div class="brand-n">{{ p.brand?.name }}</div>
     <h3>{{ p.name }}</h3>

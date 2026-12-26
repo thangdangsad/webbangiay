@@ -3,7 +3,11 @@
 # Yêu cầu (cài thẳng trên Windows): PHP >= 8.3 + Composer, Node.js + npm, MySQL 8 (service), Redis (Memurai), Python + Pillow (ảnh sản phẩm).
 # Tùy chọn:  .\dev.cmd -Fresh        xóa sạch DB rồi migrate + seed lại
 #            .\dev.cmd -ImportData   sau khi crawl: backup DB → build.py (ảnh + SQL) → nạp sản phẩm → xóa cache, rồi thoát
-param([switch]$Fresh, [switch]$ImportData)
+#            .\dev.cmd -Demo         chạy mượt để demo: build Nuxt/Vite (production), ảnh qua server tĩnh Node :8001,
+#                                    cache config/route Laravel, tắt debug. Lần đầu build mất 1–2 phút, các lần sau chỉ build khi code đổi.
+#            .\dev.cmd -Stop         dừng mọi tiến trình của lần chạy trước (API, queue, scheduler, frontend, ảnh) rồi thoát
+#            .\dev.cmd -Restart      như -Stop rồi chạy lại luôn (kết hợp được: .\dev.cmd -Restart -Demo)
+param([switch]$Fresh, [switch]$ImportData, [switch]$Demo, [switch]$Stop, [switch]$Restart)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
@@ -52,6 +56,34 @@ function PortBusy($p) {
   $c = New-Object System.Net.Sockets.TcpClient
   try { $c.Connect('127.0.0.1', $p); return $true } catch { return $false } finally { $c.Dispose() }
 }
+
+# Dừng các tiến trình của lần chạy trước (cửa sổ bị đóng ngang, Ctrl+C không dọn hết...).
+#   1) PID do chính dev.ps1 ghi lại (.logs\dev-pids.txt) — gồm cả queue/scheduler vốn không giữ cổng nào
+#   2) tiến trình đang nghe cổng của dự án (8000, 3000, 5173, 8001) — phòng khi không có file PID
+$PidFile = Join-Path $Logs 'dev-pids.txt'
+function Stop-DevProcesses {
+  $n = 0
+  if (Test-Path $PidFile) {
+    foreach ($id in Get-Content $PidFile) {
+      # chỉ tắt nếu PID vẫn là cmd.exe do Spawn mở (PID có thể đã được Windows cấp lại cho chương trình khác)
+      if ($id -match '^\d+$' -and (Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName -eq 'cmd') { cmd /c "taskkill /T /F /PID $id >nul 2>&1"; $n++ }
+    }
+    Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
+  }
+  foreach ($port in 8000, 3000, 5173, 8001) {
+    $owners = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
+    foreach ($id in $owners) {
+      if ($id -gt 4) {
+        $name = (Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName
+        cmd /c "taskkill /T /F /PID $id >nul 2>&1"; $n++
+        Info "Đã dừng $name (PID $id) đang chiếm cổng $port"
+      }
+    }
+  }
+  if ($n) { Start-Sleep 1; Ok "Đã dừng $n tiến trình của lần chạy trước" } else { Info 'Không có tiến trình nào của dự án đang chạy' }
+}
+if ($Stop) { Stop-DevProcesses; exit 0 }
+if ($Restart) { Stop-DevProcesses }
 
 # 1. Công cụ + extension PHP
 Need php; Need composer
@@ -176,7 +208,8 @@ if ($ImportData) {
 }
 
 # 4. Cổng web còn trống
-foreach ($p in 8000, 3000, 5173) { if (PortBusy $p) { Fail "Cổng $p đang bị chiếm — hãy tắt tiến trình đang chạy (có thể là dev.cmd cũ) rồi chạy lại." } }
+$ports = @(8000, 3000, 5173); if ($Demo) { $ports += 8001 }
+foreach ($p in $ports) { if (PortBusy $p) { Fail "Cổng $p đang bị chiếm (có thể là dev.cmd cũ chưa tắt hết). Chạy:  .\dev.cmd -Stop   hoặc chạy lại luôn:  .\dev.cmd -Restart" } }
 
 # 5. API: composer, key, storage, migrate, seed
 if (-not (Test-Path "$Api\vendor")) {
@@ -216,13 +249,42 @@ if (Test-Path $sqlImport) {
 }
 Ok 'Database sẵn sàng'
 
+# 6b. Chế độ chạy của API
+#   -Demo: tắt debug, ảnh lấy từ server tĩnh :8001 (không qua PHP), cache config/route/view → mỗi request nhẹ hơn.
+#   Thường: xóa cache đó nếu còn từ lần demo trước (nếu không, URL ảnh vẫn trỏ :8001 dù server tĩnh không chạy).
+if ($Demo) {
+  $env:APP_DEBUG = 'false'; $env:LOG_LEVEL = 'warning'
+  $env:PUBLIC_STORAGE_URL = 'http://127.0.0.1:8001/storage'
+  Info 'Demo: cache cấu hình Laravel (php artisan optimize)...'
+  if (-not (Invoke-Logged 'php artisan optimize' $Api "$Logs\optimize.log")) {
+    Warn 'optimize lỗi (xem .logs\optimize.log) → chạy không cache'
+    Invoke-Logged 'php artisan optimize:clear' $Api "$Logs\optimize.log" -Append | Out-Null
+  }
+} elseif (Test-Path "$Api\bootstrap\cache\config.php") {
+  Info 'Xóa cache cấu hình còn từ lần chạy -Demo trước...'
+  Invoke-Logged 'php artisan optimize:clear' $Api "$Logs\optimize.log" | Out-Null
+}
+
+# Build frontend khi code mới hơn bản build (chỉ dùng cho -Demo)
+function Test-NeedsBuild($dir, $marker) {
+  $m = Join-Path $dir $marker
+  if (-not (Test-Path $m)) { return $true }
+  $built = (Get-Item $m).LastWriteTime
+  $skip = '\\(node_modules|\.output|\.nuxt|dist|\.git|tests?)\\'
+  $newer = Get-ChildItem $dir -Recurse -File -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -notmatch $skip -and $_.LastWriteTime -gt $built } | Select-Object -First 1
+  return [bool]$newer
+}
+
 
 # 7. Chạy nền các tiến trình
 $procs = @()
+Set-Content $PidFile @() -ErrorAction SilentlyContinue   # PID của lần chạy này (cho .\dev.cmd -Stop)
 function Spawn($name, $dir, $cmd) {
   $log = Join-Path $Logs "$name.log"
   $p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', "$cmd > `"$log`" 2>&1" -WorkingDirectory $dir -WindowStyle Hidden -PassThru
   $script:procs += [pscustomobject]@{ Name = $name; Proc = $p }
+  Add-Content $PidFile $p.Id -ErrorAction SilentlyContinue
 }
 
 try {
@@ -237,9 +299,26 @@ try {
       if (-not (Invoke-Logged 'npm install' (Join-Path $Root $fe) "$Logs\npm-$fe.log")) { throw "npm install lỗi ($fe), xem .logs\npm-$fe.log" }
     }
   }
-  Info 'Khởi động Storefront :3000 và Admin :5173...'
-  Spawn 'storefront' (Join-Path $Root 'storefront')  'npx nuxt dev --port 3000'
-  Spawn 'admin'      (Join-Path $Root 'admin-panel') 'npx vite --port 5173 --host localhost'
+  if ($Demo) {
+    # Bản build production: không biên dịch theo yêu cầu như chế độ dev → chuyển trang, bấm nút nhanh hơn hẳn
+    foreach ($b in @(@('storefront', '.output\server\index.mjs', 'npx nuxi build'), @('admin-panel', 'dist\index.html', 'npx vite build'))) {
+      $dir = Join-Path $Root $b[0]
+      if (Test-NeedsBuild $dir $b[1]) {
+        Info "Build $($b[0]) (1–2 phút; log: .logs\build-$($b[0]).log)..."
+        if (-not (Invoke-Logged $b[2] $dir "$Logs\build-$($b[0]).log")) { throw "Build $($b[0]) lỗi, xem .logs\build-$($b[0]).log" }
+        Ok "Đã build $($b[0])"
+      } else { Info "$($b[0]): bản build còn mới, bỏ qua build" }
+    }
+    Info 'Khởi động ảnh tĩnh :8001, Storefront :3000 và Admin :5173 (bản build)...'
+    Spawn 'images' $Root 'node storage-server.mjs'
+    $env:NITRO_PORT = '3000'
+    Spawn 'storefront' (Join-Path $Root 'storefront')  'node .output\server\index.mjs'
+    Spawn 'admin'      (Join-Path $Root 'admin-panel') 'npx vite preview --port 5173 --strictPort --host localhost'
+  } else {
+    Info 'Khởi động Storefront :3000 và Admin :5173...'
+    Spawn 'storefront' (Join-Path $Root 'storefront')  'npx nuxt dev --port 3000'
+    Spawn 'admin'      (Join-Path $Root 'admin-panel') 'npx vite --port 5173 --host localhost'
+  }
 
   # 8. Chờ sẵn sàng — một dòng trạng thái cập nhật mỗi giây (thời gian, dịch vụ đã lên, dòng log mới nhất)
   $targets = @(
@@ -248,6 +327,7 @@ try {
     [pscustomobject]@{ Name = 'Storefront'; Url = 'http://localhost:3000/';   Log = 'storefront'; Up = $false }
     [pscustomobject]@{ Name = 'Admin';      Url = 'http://localhost:5173/';   Log = 'admin';      Up = $false }
   )
+  if ($Demo) { $targets += [pscustomobject]@{ Name = 'Ảnh'; Url = 'http://127.0.0.1:8001/storage/'; Log = 'images'; Up = $false } }
   function Test-Up($url) {
     # php artisan serve trên Windows xử lý từng request một → đang bận render trang đầu thì /up phải chờ
     try { Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 5 | Out-Null; return $true }
@@ -295,6 +375,7 @@ try {
   API          http://localhost:8000/api/v1
   Khách mẫu    khach@solehouse.vn / Khach@123
   Log          $Logs\*.log
+  Chế độ       $(if ($Demo) { 'DEMO (bản build, ảnh tĩnh :8001) — sửa code thì chạy lại .\dev.cmd -Demo để build lại' } else { 'dev (sửa code tự cập nhật; demo cho mượt: .\dev.cmd -Demo)' })
   Nhấn Ctrl+C để dừng tất cả.
 
 "@
@@ -307,5 +388,6 @@ try {
 } finally {
   Write-Host ''; Info 'Đang dừng các tiến trình...'
   foreach ($x in $procs) { if (-not $x.Proc.HasExited) { cmd /c "taskkill /T /F /PID $($x.Proc.Id) >nul 2>&1" } }
+  Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
   Ok 'Đã dừng (MySQL và Memurai vẫn chạy nền như service Windows)'
 }
