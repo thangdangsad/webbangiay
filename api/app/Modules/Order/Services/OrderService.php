@@ -107,6 +107,12 @@ class OrderService
                         if (Storage::disk('public')->exists($rel)) {
                             $img = "orders/{$order->id}/".Str::uuid().'.'.pathinfo($rel, PATHINFO_EXTENSION);
                             Storage::disk('public')->copy($rel, $img);
+                            // trang đơn hàng hiển thị bản nhỏ (_sm) → chép kèm các bản thu nhỏ nếu có
+                            foreach (['sm', 'md'] as $size) {
+                                if (Storage::disk('public')->exists(image_variant($rel, $size))) {
+                                    Storage::disk('public')->copy(image_variant($rel, $size), image_variant($img, $size));
+                                }
+                            }
                         }
                     }
                     OrderItem::create([

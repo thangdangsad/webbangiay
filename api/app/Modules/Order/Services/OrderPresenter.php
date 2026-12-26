@@ -3,6 +3,8 @@
 namespace App\Modules\Order\Services;
 
 use App\Modules\Order\Models\Order;
+use App\Support\Settings;
+use Illuminate\Support\Facades\Storage;
 
 class OrderPresenter
 {
@@ -27,9 +29,24 @@ class OrderPresenter
     {
         return [
             'id' => $i->id, 'variant_id' => $i->variant_id, 'product_id' => $i->product_id, 'name' => $i->product_name, 'sku' => $i->sku,
-            'color' => $i->color, 'size' => $i->size, 'image' => $i->image_path ? ['url' => storage_url($i->image_path), 'sm' => storage_url(image_variant($i->image_path, 'sm'))] : null,
+            'color' => $i->color, 'size' => $i->size, 'image' => $this->image($i->image_path),
             'unit_price' => (int) $i->unit_price, 'qty' => (int) $i->qty, 'line_total' => (int) $i->line_total,
         ];
+    }
+
+    /**
+     * Ảnh của dòng đơn. Đơn đặt trước bản sửa chỉ chép ảnh gốc (không có _sm) → dùng ảnh gốc cho bản nhỏ.
+     *
+     * @return array{url: ?string, sm: ?string}|null
+     */
+    private function image(?string $path): ?array
+    {
+        if (! $path) {
+            return null;
+        }
+        $small = image_variant($path, 'sm');
+
+        return ['url' => storage_url($path), 'sm' => storage_url(Storage::disk('public')->exists($small) ? $small : $path)];
     }
 
     public function detail(Order $o, bool $admin = false): array
@@ -45,7 +62,7 @@ class OrderPresenter
             'payment' => $payment ? ['method' => $payment->method, 'status' => $payment->status, 'amount' => (int) $payment->amount, 'paid_at' => $payment->paid_at, 'expires_at' => $payment->expires_at] : null,
             'shipment' => $o->shipment ? ['carrier' => $o->shipment->carrier, 'tracking_code' => $o->shipment->tracking_code, 'status' => $o->shipment->status, 'shipped_at' => $o->shipment->shipped_at, 'delivered_at' => $o->shipment->delivered_at] : null,
             'can_cancel' => in_array($o->status, ['pending', 'confirmed'], true),
-            'can_return' => $o->status === 'completed' && $o->completed_at && $o->completed_at->gt(now()->subDays((int) \App\Support\Settings::get('order.return_days', 7))) && $o->returns->whereNotIn('status', ['rejected'])->isEmpty(),
+            'can_return' => $o->status === 'completed' && $o->completed_at && $o->completed_at->gt(now()->subDays((int) Settings::get('order.return_days', 7))) && $o->returns->whereNotIn('status', ['rejected'])->isEmpty(),
             'returns' => $o->returns->map(fn ($r) => ['code' => $r->code, 'status' => $r->status, 'refund_amount' => (int) $r->refund_amount])->values(),
         ];
         if ($admin) {
