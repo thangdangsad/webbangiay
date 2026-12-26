@@ -115,7 +115,7 @@ if [ -f "$SQL_IMPORT" ]; then
     fi
   fi
 else
-  c_inf "Chưa có dữ liệu sản phẩm: chạy data-migration/build.py (xem data-migration/README.md) hoặc đặt SEED_DEMO_PRODUCTS=true rồi ./dev.sh --fresh"
+  c_inf "Chưa có dữ liệu sản phẩm: chạy data-migration/build.py (xem data-migration/README.md) (web chỉ dùng ảnh thật từ Scraping/data)"
 fi
 c_ok "Database sẵn sàng"
 

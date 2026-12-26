@@ -6,7 +6,7 @@
     <button class="fav" :class="{ on: wl.has(p.id) }" type="button" :aria-label="'Yêu thích'" @click.prevent.stop="wl.toggle(p.id)">{{ wl.has(p.id) ? '♥' : '♡' }}</button>
     <div class="img" :style="{ background: tint }">
       <img v-if="p.image" :src="p.image.md" :alt="p.name" loading="lazy" />
-      <span v-else style="font-size:84px">👟</span>
+      <span v-else class="noimg">Chưa có ảnh</span>
       <img v-if="p.hover_image" class="h2" :src="p.hover_image.md" :alt="p.name" loading="lazy" />
     </div>
     <div class="brand-n">{{ p.brand?.name }}</div>

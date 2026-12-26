@@ -40,7 +40,7 @@ Làm giống `dev.sh` (tự tạo database, composer/npm install, migrate, seed,
 3. Khởi động MySQL + Redis bằng Docker (dữ liệu MySQL ở volume Docker `shoe-mysql`) và chờ sẵn sàng.
 4. `composer install` nếu chưa có `vendor`, sinh `APP_KEY`, `storage:link`, `migrate`. Chỉ seed dữ liệu mẫu khi DB còn trống (hoặc khi dùng `--fresh`).
 5. Chạy API `:8000` kèm `queue:work` (gửi email) và `schedule:work` (hủy đơn MoMo quá hạn, đối soát, tổng hợp doanh thu…).
-6. Nếu đã build dữ liệu crawl (`data-migration/build.py`) và DB chưa có sản phẩm thật thì tự nhập `import_products.sql` (xem `data-migration/README.md`). Sản phẩm demo ảnh vẽ chỉ tạo khi `SEED_DEMO_PRODUCTS=true`.
+6. Nếu đã build dữ liệu crawl (`data-migration/build.py`) và DB chưa có sản phẩm thật thì tự nhập `import_products.sql` (xem `data-migration/README.md`). Web chỉ dùng ảnh thật từ `Scraping/data`; seeder không tạo sản phẩm hay ảnh minh họa (sản phẩm mẫu không ảnh chỉ có khi chạy test).
 7. `npm install` nếu cần, rồi chạy Storefront `:3000` và Admin `:5173`.
 8. Chờ cả ba phản hồi, in địa chỉ và tài khoản mẫu.
 

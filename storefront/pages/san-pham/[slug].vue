@@ -3,7 +3,7 @@
     <div class="crumb"><NuxtLink to="/">Trang chủ</NuxtLink> › <NuxtLink to="/san-pham">Sản phẩm</NuxtLink> › <template v-if="p.category"><NuxtLink :to="`/danh-muc/${p.category.slug}`">{{ p.category.name }}</NuxtLink> › </template>{{ p.name }}</div>
     <div class="pdp">
       <div class="gal">
-        <div class="main"><img v-if="current" :src="current.md" :alt="p.name" /><span v-else style="font-size:220px">👟</span></div>
+        <div class="main"><img v-if="current" :src="current.md" :alt="p.name" /><span v-else class="noimg">Chưa có ảnh</span></div>
         <div class="thumbs"><div v-for="(im, i) in gallery" :key="im.id" :class="{ on: i === idx }" @click="idx = i"><img :src="im.sm" :alt="im.alt" /></div></div>
       </div>
       <div>

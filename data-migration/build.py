@@ -354,7 +354,16 @@ def main():
     L.append('UPDATE sizes SET sort_order = CAST(label AS DECIMAL(5,1)) * 10 WHERE `system` = "EU" AND label REGEXP "^[0-9]+(\\\\.[0-9])?$";')
     L.append(f'\n-- 5. Dọn lần nhập trước (id {ID_BASE}..{ID_BASE + 99999}); biến thể/ảnh/tồn kho xóa theo cascade')
     L.append(f'DELETE FROM inventory_movements WHERE ref_type = "migration";')
-    L.append(f'DELETE FROM products WHERE id BETWEEN {ID_BASE} AND {ID_BASE + 99999};')
+    # stock_receipt_items.variant_id không cascade → phiếu nhập kho (tạo trong admin) cho sản phẩm crawl chặn việc xóa.
+    # Nhập lại = đặt lại tồn kho, nên bỏ các dòng phiếu nhập đó và phiếu nào vì thế trống hẳn.
+    rng = f'BETWEEN {ID_BASE} AND {ID_BASE + 99999}'
+    L.append('CREATE TEMPORARY TABLE _mig_receipts AS SELECT DISTINCT i.stock_receipt_id AS id FROM stock_receipt_items i '
+             f'JOIN product_variants v ON v.id = i.variant_id WHERE v.product_id {rng};')
+    L.append(f'DELETE i FROM stock_receipt_items i JOIN product_variants v ON v.id = i.variant_id WHERE v.product_id {rng};')
+    L.append('DELETE r FROM stock_receipts r JOIN _mig_receipts m ON m.id = r.id '
+             'WHERE NOT EXISTS (SELECT 1 FROM stock_receipt_items i WHERE i.stock_receipt_id = r.id);')
+    L.append('DROP TEMPORARY TABLE _mig_receipts;')
+    L.append(f'DELETE FROM products WHERE id {rng};')
     L.append('\n-- 6. Sản phẩm')
     cols = '(id, name, slug, brand_id, category_id, gender, description, material, base_price, status, seo_title, seo_description, sold_count, created_at, updated_at)'
     chunk = []
@@ -403,6 +412,10 @@ FROM stg_image s LEFT JOIN (SELECT name, MIN(id) id FROM colors GROUP BY name) c
 -- Ảnh demo trong storage/app/public/products/1..16 không bị xóa bởi SQL (xóa tay nếu cần).
 START TRANSACTION;
 DELETE FROM inventory_movements WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id < {ID_BASE});
+CREATE TEMPORARY TABLE _demo_receipts AS SELECT DISTINCT i.stock_receipt_id AS id FROM stock_receipt_items i JOIN product_variants v ON v.id = i.variant_id WHERE v.product_id < {ID_BASE};
+DELETE i FROM stock_receipt_items i JOIN product_variants v ON v.id = i.variant_id WHERE v.product_id < {ID_BASE};   -- không cascade
+DELETE r FROM stock_receipts r JOIN _demo_receipts m ON m.id = r.id WHERE NOT EXISTS (SELECT 1 FROM stock_receipt_items i WHERE i.stock_receipt_id = r.id);
+DROP TEMPORARY TABLE _demo_receipts;
 DELETE FROM products WHERE id < {ID_BASE};   -- cascade: biến thể, ảnh, tồn kho, wishlist, đánh giá
 COMMIT;
 """, encoding='utf-8')

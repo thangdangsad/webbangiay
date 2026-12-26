@@ -7,7 +7,7 @@
       <div>
         <div v-for="w in cart.cart.warnings" :key="w.message" class="warnmsg">{{ w.message }}</div>
         <div v-for="it in cart.cart.items" :key="it.variant_id" class="line">
-          <NuxtLink :to="`/san-pham/${it.slug}`" class="img"><img v-if="it.image" :src="it.image.sm" :alt="it.name" /><span v-else>👟</span></NuxtLink>
+          <NuxtLink :to="`/san-pham/${it.slug}`" class="img"><img v-if="it.image" :src="it.image.sm" :alt="it.name" /><span v-else class="noimg"></span></NuxtLink>
           <div>
             <NuxtLink :to="`/san-pham/${it.slug}`"><b>{{ it.name }}</b></NuxtLink>
             <div><small>Màu {{ it.color }} · Size {{ it.size }}</small></div>

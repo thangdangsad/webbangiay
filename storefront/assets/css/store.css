@@ -54,6 +54,9 @@ nav.main .container{display:flex;align-items:center;gap:28px;height:46px}
 .hero .shoe span{display:inline-block;transform:rotate(-12deg)}
 .hero .shoe picture{width:100%;height:100%}
 .hero .shoe img{width:100%;height:100%;object-fit:contain}
+.hero .shoe .hero-prod{display:block;width:100%;height:100%;padding:28px}
+/* Sản phẩm chưa có ảnh: ô trống có chữ, không dùng hình minh họa */
+.noimg{font-size:13px;font-weight:500;color:var(--muted);text-align:center;padding:6px}
 .hero h1,.promo h2,.popup h2{white-space:pre-line}
 
 /* sections */

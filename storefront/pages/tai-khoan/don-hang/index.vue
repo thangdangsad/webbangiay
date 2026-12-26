@@ -5,7 +5,7 @@
     <div v-if="!res?.data.length" class="empty">Chưa có đơn hàng nào.</div>
     <div v-for="o in res?.data" :key="o.code" class="ord">
       <div class="h"><span><b>{{ o.code }}</b> · {{ dateTime(o.placed_at) }}</span><span class="status" :class="statusClass(o.status)">{{ statusLabel(o.status) }}</span></div>
-      <div class="b"><div class="img"><img v-if="o.first_item?.image" :src="o.first_item.image.sm" /><span v-else>👟</span></div>
+      <div class="b"><div class="img"><img v-if="o.first_item?.image" :src="o.first_item.image.sm" /><span v-else class="noimg"></span></div>
         <div><b>{{ o.first_item?.name }}</b><div style="color:var(--muted);font-size:13px">Size {{ o.first_item?.size }} · {{ o.item_count }} sản phẩm · {{ payLabel(o.payment_method) }}</div></div></div>
       <div class="f"><b>{{ money(o.grand_total) }}</b><NuxtLink class="btn sm ghost" :to="`/tai-khoan/don-hang/${o.code}`">Xem chi tiết</NuxtLink></div>
     </div>

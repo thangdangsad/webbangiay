@@ -18,7 +18,7 @@
             <p v-if="form.description">{{ form.description }}</p>
             <span class="bn-btn">{{ form.position === 'hero' ? 'Mua ngay →' : 'Xem ngay' }}</span>
           </div>
-          <div class="bn-img"><img v-if="form.image_path_url" :src="form.image_path_url" alt="" /><span v-else>👟</span></div>
+          <div class="bn-img"><img v-if="form.image_path_url" :src="form.image_path_url" alt="" /><span v-else class="noimg">Chưa có ảnh</span></div>
         </div>
       </div>
     </template>
@@ -38,4 +38,5 @@ const POSITIONS = { hero: 'Đầu trang chủ', promo: 'Giữa trang chủ', pop
 .bn-btn{display:inline-block;background:#e8472b;color:#fff;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700}
 .bn-img{height:180px;display:grid;place-items:center;font-size:90px;overflow:hidden}
 .bn-img img{width:100%;height:180px;object-fit:contain}
+.bn-img .noimg{font-size:13px;color:#6b7280}
 </style>

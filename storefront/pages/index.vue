@@ -13,7 +13,8 @@
           <source v-if="hero.mobile_image" media="(max-width:900px)" :srcset="hero.mobile_image" />
           <img :src="hero.image" :alt="hero.title" />
         </picture>
-        <span v-else>👟</span>
+        <!-- Banner chưa có ảnh → dùng ảnh thật của sản phẩm mới về (từ dữ liệu crawl), không dùng hình minh họa -->
+        <NuxtLink v-else-if="heroProduct" :to="`/san-pham/${heroProduct.slug}`" class="hero-prod"><img :src="heroProduct.image.url" :alt="heroProduct.name" /></NuxtLink>
       </div>
     </section>
 
@@ -83,6 +84,7 @@
 const { $api } = useNuxtApp()
 const { data: home } = await useAsyncData('home', async () => (await $api('/home')).data)
 const hero = computed(() => home.value?.banners?.find((b: any) => b.position === 'hero'))
+const heroProduct = computed(() => (home.value?.new_arrivals ?? []).find((p: any) => p.image?.url))
 const promos = computed(() => home.value?.banners?.filter((b: any) => b.position === 'promo') ?? [])
 // popup chỉ hiện 1 lần cho mỗi phiên trình duyệt
 const popup = ref<any>(null)

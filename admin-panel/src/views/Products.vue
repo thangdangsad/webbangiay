@@ -14,7 +14,7 @@
       <table v-else class="tb"><thead><tr><th><input type="checkbox" :checked="sel.length === rows.length && rows.length" @change="toggleAll" /></th><th>Sản phẩm</th><th>Danh mục</th><th>Thương hiệu</th><th class="r">Giá từ</th><th class="r">Tồn kho</th><th>Trạng thái</th><th></th></tr></thead>
         <tbody><tr v-for="p in rows" :key="p.id">
           <td><input v-model="sel" type="checkbox" :value="p.id" /></td>
-          <td><div class="pimg"><div class="th"><img v-if="p.image" :src="p.image.sm" /><span v-else>👟</span></div><div><b>{{ p.name }}</b><small>{{ p.sku }} · {{ p.variant_count }} biến thể</small></div></div></td>
+          <td><div class="pimg"><div class="th"><img v-if="p.image" :src="p.image.sm" /><span v-else></span></div><div><b>{{ p.name }}</b><small>{{ p.sku }} · {{ p.variant_count }} biến thể</small></div></div></td>
           <td>{{ p.category || '—' }}</td><td>{{ p.brand || '—' }}</td><td class="r">{{ money(p.base_price) }}</td>
           <td class="r"><span :class="{ 'pill p-red': p.available <= 0 }">{{ p.available }}</span><small>{{ p.on_hand }} thực tế</small></td>
           <td><Pill :map="STATUS" :value="p.status" /></td>

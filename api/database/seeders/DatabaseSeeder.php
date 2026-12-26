@@ -6,8 +6,6 @@ use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Color;
 use App\Modules\Catalog\Models\Product;
-use App\Modules\Catalog\Models\ProductImage;
-use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Catalog\Models\Size;
 use App\Modules\Catalog\Services\ProductService;
 use App\Modules\Cms\Models\CmsPage;
@@ -23,7 +21,6 @@ use App\Modules\User\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
@@ -81,7 +78,8 @@ class DatabaseSeeder extends Seeder
             Size::firstOrCreate(['system' => 'EU', 'label' => (string) $eu], ['sort_order' => $k]);
         }
 
-        if (! config('shoe.seed_demo_products') || Product::exists()) {
+        // Sản phẩm mẫu chỉ dùng cho test tự động (không có ảnh). Web dùng dữ liệu crawl thật: data-migration/import_products.sql.
+        if (! app()->environment('testing') || Product::exists()) {
             return;
         }
         $brands = ['Nike', 'Adidas', 'Asics', 'Vans', 'Converse', 'Reebok', 'On', 'New Balance'];
@@ -131,56 +129,13 @@ class DatabaseSeeder extends Seeder
 
                 return $v;
             }, $variants);
-            $images = [];
-            foreach ($cols as $k => $c) {
-                $images[] = ['path' => $this->makeImage($name, Color::where('name', $c)->value('hex'), $n, $k), 'color_id' => $colorMap[$c], 'alt' => "$name màu $c", 'is_primary' => $k === 0];
-                $images[] = ['path' => $this->makeImage($name, Color::where('name', $c)->value('hex'), $n, $k, true), 'color_id' => $colorMap[$c], 'alt' => "$name màu $c (nghiêng)"];
-            }
             $p = $svc->save(null, [
                 'name' => $name, 'brand_id' => Brand::where('name', $brand)->value('id'), 'category_id' => Category::where('slug', $cat)->value('id'),
-                'gender' => $gender, 'status' => 'active', 'material' => 'Vải lưới thoáng khí, đế cao su', 'variants' => $variants, 'images' => $images,
+                'gender' => $gender, 'status' => 'active', 'material' => 'Vải lưới thoáng khí, đế cao su', 'variants' => $variants,
                 'description' => "<p><strong>$name</strong> từ $brand — thiết kế êm ái, bền bỉ, phù hợp đi hằng ngày lẫn vận động.</p><ul><li>Đế ngoài cao su chống trơn</li><li>Lót giày êm, thoáng khí</li><li>Bảo hành keo đế 6 tháng</li></ul>",
             ], null);
             DB::table('products')->where('id', $p->id)->update(['sold_count' => (16 - $n) * 7, 'created_at' => now()->subDays($n * 3)]);
         }
-    }
-
-    /** Ảnh giày minh họa (GD) → tmp/ để ProductService chuyển vào products/{id}. */
-    private function makeImage(string $name, string $hex, int $seed, int $variant, bool $angled = false): string
-    {
-        $mgr = new \Intervention\Image\ImageManager(new \Intervention\Image\Drivers\Gd\Driver());
-        $size = 900;
-        $im = imagecreatetruecolor($size, $size);
-        $bgs = [[255, 232, 225], [230, 239, 255], [241, 241, 238], [233, 247, 238], [255, 243, 214], [236, 236, 244], [251, 233, 240], [228, 244, 246]];
-        $bg = $bgs[($seed + $variant) % count($bgs)];
-        imagefill($im, 0, 0, imagecolorallocate($im, ...$bg));
-        sscanf($hex, '#%02x%02x%02x', $r, $g, $b);
-        $upper = imagecolorallocate($im, $r, $g, $b);
-        $dark = imagecolorallocate($im, max(0, $r - 50), max(0, $g - 50), max(0, $b - 50));
-        $sole = imagecolorallocate($im, 245, 245, 245);
-        $shadow = imagecolorallocatealpha($im, 0, 0, 0, 100);
-        $off = $angled ? 40 : 0;
-        imagefilledellipse($im, 450, 650, 640, 60, $shadow);
-        imagefilledpolygon($im, [130, 560 - $off / 2, 190, 330 + $off, 330, 300 + $off, 420, 400, 560, 430, 700, 470, 780, 560, 780, 600, 130, 600], $upper);
-        imagefilledpolygon($im, [130, 560, 180, 380 + $off, 260, 360 + $off, 250, 560], $dark);
-        imagefilledpolygon($im, [420, 400, 480, 380, 540, 430, 470, 440], $dark);
-        imagefilledrectangle($im, 110, 590, 800, 640, $sole);
-        imagefilledellipse($im, 110, 615, 50, 50, $sole);
-        imagefilledellipse($im, 800, 615, 50, 50, $sole);
-        imagesetthickness($im, 6);
-        imageline($im, 340, 380 + $off, 480, 470, imagecolorallocate($im, 255, 255, 255));
-        imageline($im, 380, 360 + $off, 520, 450, imagecolorallocate($im, 255, 255, 255));
-        $tmp = tempnam(sys_get_temp_dir(), 'shoe').'.png';
-        imagepng($im, $tmp);
-        $path = 'tmp/'.Str::uuid().'.webp';
-        $disk = Storage::disk('public');
-        $disk->put($path, (string) $mgr->read($tmp)->toWebp(85));
-        foreach (['md' => 600, 'sm' => 300] as $sfx => $px) {
-            $disk->put(image_variant($path, $sfx), (string) $mgr->read($tmp)->scaleDown($px, $px)->toWebp(82));
-        }
-        unlink($tmp);
-
-        return $path;
     }
 
     private function marketing(): void

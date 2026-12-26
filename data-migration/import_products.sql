@@ -639,6 +639,10 @@ UPDATE sizes SET sort_order = CAST(label AS DECIMAL(5,1)) * 10 WHERE `system` = 
 
 -- 5. Dọn lần nhập trước (id 1000..100999); biến thể/ảnh/tồn kho xóa theo cascade
 DELETE FROM inventory_movements WHERE ref_type = "migration";
+CREATE TEMPORARY TABLE _mig_receipts AS SELECT DISTINCT i.stock_receipt_id AS id FROM stock_receipt_items i JOIN product_variants v ON v.id = i.variant_id WHERE v.product_id BETWEEN 1000 AND 100999;
+DELETE i FROM stock_receipt_items i JOIN product_variants v ON v.id = i.variant_id WHERE v.product_id BETWEEN 1000 AND 100999;
+DELETE r FROM stock_receipts r JOIN _mig_receipts m ON m.id = r.id WHERE NOT EXISTS (SELECT 1 FROM stock_receipt_items i WHERE i.stock_receipt_id = r.id);
+DROP TEMPORARY TABLE _mig_receipts;
 DELETE FROM products WHERE id BETWEEN 1000 AND 100999;
 
 -- 6. Sản phẩm
