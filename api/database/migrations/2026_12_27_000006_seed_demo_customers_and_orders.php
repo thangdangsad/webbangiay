@@ -168,9 +168,14 @@ return new class extends Migration
             if ($weight === 0 && mt_rand(1, 100) > 30) {
                 continue;
             }
+            // bỏ huyện không có xã (huyện đảo...) — array_rand() lỗi với mảng rỗng
+            $districts = array_values(array_filter($p['districts'] ?? [], fn ($d) => ! empty($d['wards'])));
+            if (! $districts) {
+                continue;
+            }
             foreach (range(1, max(1, $weight)) as $_) {
-                $d = $p['districts'][array_rand($p['districts'])] ?? null;
-                $w = $d ? ($d['wards'][array_rand($d['wards'])] ?? null) : null;
+                $d = $districts[array_rand($districts)];
+                $w = $d['wards'][array_rand($d['wards'])];
                 if ($w) {
                     $out[] = ['province_code' => $p['code'], 'province_name' => $p['name'], 'district_code' => $d['code'], 'district_name' => $d['name'], 'ward_code' => $w['code'], 'ward_name' => $w['name']];
                 }
