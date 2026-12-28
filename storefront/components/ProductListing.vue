@@ -32,8 +32,8 @@
     <section>
       <div class="toolbar">
         <span>{{ res?.meta.total ?? 0 }} sản phẩm</span>
-        <select style="width:auto" :value="q.sort || 'newest'" @change="set('sort', ($event.target as HTMLSelectElement).value)">
-          <option value="newest">Mới nhất</option><option value="best_seller">Bán chạy</option>
+        <select style="width:auto" :value="q.sort || (mode === 'search' ? '' : 'newest')" @change="set('sort', ($event.target as HTMLSelectElement).value)">
+          <option v-if="mode === 'search'" value="">Liên quan nhất</option><option value="newest">Mới nhất</option><option value="best_seller">Bán chạy</option>
           <option value="price_asc">Giá tăng dần</option><option value="price_desc">Giá giảm dần</option>
         </select>
       </div>

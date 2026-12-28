@@ -16,16 +16,13 @@ class ProductSearch
     {
         $q = Product::query()->where('status', 'active');
 
-        if ($term = trim((string) $r->query('q'))) {
+        $term = trim((string) $r->query('q'));
+        if ($term !== '') {
             $ids = SearchIndexer::enabled() ? app(SearchIndexer::class)->search($term) : null;
             if ($ids !== null) {
                 $q->whereIn('id', $ids ?: [0]);
             } else {
-                $q->where(function ($w) use ($term) {
-                $w->whereRaw('MATCH(name) AGAINST (? IN BOOLEAN MODE)', [$term])
-                    ->orWhere('name', 'like', "%$term%")
-                    ->orWhereHas('brand', fn ($b) => $b->where('name', 'like', "%$term%"));
-                });
+                $this->matchEveryWord($q, $term);
             }
         }
         if ($slug = $r->query('category')) {
@@ -64,12 +61,51 @@ class ProductSearch
                 ->orWhereHas('variants', fn ($v) => $v->whereColumn('compare_at_price', '>', 'price')));
         }
 
+        if ($term !== '' && ! $r->query('sort')) {
+            $this->orderByRelevance($q, $term);
+        }
+
         return match ($r->query('sort')) {
             'price_asc' => $q->orderBy('base_price'),
             'price_desc' => $q->orderByDesc('base_price'),
             'best_seller' => $q->orderByDesc('sold_count'),
             default => $q->orderByDesc('created_at')->orderByDesc('id'),
         };
+    }
+
+    /** Mỗi từ phải khớp đầu một từ trong tên, thương hiệu, danh mục, hoặc một phần SKU. */
+    private function matchEveryWord(Builder $q, string $term): void
+    {
+        foreach (preg_split('/\s+/u', $term, -1, PREG_SPLIT_NO_EMPTY) as $word) {
+            $like = $this->escapeLike($this->fold($word));
+            $sql = $this->foldedColumn().' LIKE ?';
+            $q->where(fn ($w) => $w->whereRaw($sql, ["% $like%"])
+                ->orWhereHas('brand', fn ($b) => $b->whereRaw($sql, ["% $like%"]))
+                ->orWhereHas('category', fn ($c) => $c->whereRaw($sql, ["% $like%"]))
+                ->orWhereHas('variants', fn ($v) => $v->where('sku', 'like', "%$like%")));
+        }
+    }
+
+    /** Tên chứa đúng cụm từ lên đầu; trong cùng nhóm vẫn xếp mới nhất trước. */
+    private function orderByRelevance(Builder $q, string $term): void
+    {
+        $q->orderByRaw('CASE WHEN '.$this->foldedColumn().' LIKE ? THEN 0 ELSE 1 END', ['% '.$this->escapeLike($this->fold($term)).'%']);
+    }
+
+    /** Cột `name` sau khi bỏ dấu nháy và đổi đ → d (collation không coi hai chữ này là một), thêm khoảng trắng đầu để khớp đầu từ. */
+    private function foldedColumn(): string
+    {
+        return "CONCAT(' ', REPLACE(REPLACE(REPLACE(name, '''', ''), 'đ', 'd'), 'Đ', 'D'))";
+    }
+
+    private function fold(string $text): string
+    {
+        return str_replace(["'", '’', 'đ', 'Đ'], ['', '', 'd', 'D'], $text);
+    }
+
+    private function escapeLike(string $text): string
+    {
+        return addcslashes($text, '%_\\');
     }
 
     public function paginate(Request $r): array

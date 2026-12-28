@@ -80,6 +80,23 @@ class ExtrasTest extends TestCase
         Storage::disk('public')->assertMissing('banners/'.basename($path));
     }
 
+    public function test_product_search_requires_every_word_and_ranks_exact_name_first(): void
+    {
+        [$exact, $scattered] = Product::orderBy('id')->take(2)->get()->all();
+        $exact->forceFill(['name' => "Sandal Biti's Sandy", 'created_at' => now()->subYear()])->save();
+        $scattered->forceFill(['name' => "Sandy Sandal Biti's", 'created_at' => now()])->save();
+
+        $search = fn (string $term) => $this->getJson('/api/v1/products?q='.urlencode($term))->assertOk()->json('data.*.name');
+
+        $this->assertSame(["Sandal Biti's Sandy", "Sandy Sandal Biti's"], $search('sandal bitis sandy'));
+        $this->assertSame([], $search('sandal khongtontai'));
+        $this->assertSame([], $search('%'));
+
+        $exact->forceFill(['name' => 'Giày Đá Bóng Predator'])->save();
+        $scattered->forceFill(['name' => 'Giày Bóng Rổ Adidas'])->save();
+        $this->assertSame(['Giày Đá Bóng Predator'], $search('giay da bong'));
+    }
+
     public function test_google_login_creates_user_and_rejects_wrong_audience(): void
     {
         config(['shoe.google.client_id' => 'cid.apps.googleusercontent.com']);
